@@ -6,7 +6,8 @@ title: GitHub Actions
 # GitHub Actions
 
 There is no setup action to install, and no `envy` to put on `PATH`. A repo that
-committed its bootstrap script and its wrappers already has everything CI needs.
+committed its bootstrap script and its product scripts already has everything CI
+needs.
 Check out, restore the cache, and run the tools.
 
 ## The minimal job
@@ -34,17 +35,15 @@ jobs:
       - run: ./bin/cmake --build build
 ```
 
-Note what is missing. There is no `envy sync` step. `./bin/cmake` is a
-[wrapper script](/concepts/environment/product-scripts) that calls
-`envy product cmake`, which downloads the pinned envy on first use and installs
-cmake on demand. Anything the build touches installs the same way, so the job
-lists the tools it runs rather than a provisioning sequence.
+Note what is missing. There is no `envy install` step. `./bin/cmake` is a
+[product script](/concepts/environment/product-scripts) that hands the call to
+`bin/envy`, which downloads the pinned envy on first use and installs cmake on
+demand. Anything the build touches installs the same way, so the job lists the
+tools it runs rather than a provisioning sequence.
 
-Add an explicit install step for either of two reasons. One, you want the
-install to be its own timed step that fails on its own, which is
-`./bin/envy install`. Two, a later step reads the bin directory rather than
-invoking a wrapper through it, which is `./bin/envy sync` because only `sync`
-writes those scripts. Reach for `install` unless you need the second.
+Add an explicit `./bin/envy install` step when you want the install to be its own
+timed step that fails on its own. It installs every package the manifest
+requests, and rewrites any product script that is out of date.
 
 ## Caching the envy cache
 
@@ -61,7 +60,7 @@ runner. Manifests decide the package set, and a superproject has more than one.
 `hashFiles('**/envy.lua')` covers all of them.
 
 **Do not hash spec files into the key.** A package's cache entry is named by its
-identity plus its options, not by the spec that built it. Editing a local spec
+identity, its options, and its dependencies, not by the spec that built it. Editing a local spec
 without bumping its revision or changing an option produces the same entry.
 Hashing specs would churn the GitHub cache without changing what envy installs.
 Bump the spec revision when its behavior changes. That is what revisions are
@@ -129,7 +128,7 @@ jobs:
             envy-${{ runner.os }}-${{ runner.arch }}-
 
       - name: Install packages
-        run: ${{ matrix.envy }} sync
+        run: ${{ matrix.envy }} install
 
       - name: Build and test
         run: ${{ matrix.envy }} run ./scripts/build.sh
@@ -147,7 +146,7 @@ jobs:
 Three details worth copying. The matrix carries the envy command per runner,
 because Windows needs `bin\envy.bat`. `envy run` hands the build script the
 project's bin directory and `ENVY_PROJECT_ROOT`, so the script needs to know
-nothing about CI. A tool the script calls through its wrapper, such as
+nothing about CI. A tool the script calls through its product script, such as
 `./bin/cargo`, already gets its package's [`ENV`](/concepts/environment/package-env).
 For a tool called any other way, use `envy run --activate`. And one
 `all-checks-pass` gate depending on every matrix leg keeps branch protection
@@ -193,8 +192,25 @@ a `git diff` after the fact. Turn it into a failing job by grepping that output,
 or run the real `envy vendor --all` and check `git diff --exit-code` on the
 vendored paths.
 
-A repo that gitignores its vendored trees does not need this. `sync` rebuilds
-them from the cache on every job.
+A repo that gitignores its vendored trees does not need this. `envy install`
+rebuilds them from the cache on every job.
+
+## Checking the committed bin directory
+
+A manifest edit that adds a product needs its product scripts committed in the
+same change. One job catches a bin directory that fell behind:
+
+```yaml
+      - name: Bin directory is current
+        run: |
+          ./bin/envy install --sync-only
+          git diff --exit-code bin/
+```
+
+`--sync-only` restamps the bin directory without installing packages. It writes the
+product scripts for every OS that `@envy platforms` declares, whichever runner
+runs it, so one Linux job checks the Windows `.exe` files too. Keep the diff to
+`bin/`, because the restamp also points `.luarc.json` at the runner's cache.
 
 ## Publishing to a depot
 
@@ -238,6 +254,6 @@ A later job merges the per-platform indexes with
 
 ## See also
 
-- [`envy sync`](/reference/cli/sync) and [`envy run`](/reference/cli/run)
+- [`envy install`](/reference/cli/install) and [`envy run`](/reference/cli/run)
 - [The Cache](/concepts/cache) for what is in the directory you are caching
 - [Product Scripts](/concepts/environment/product-scripts) for why no setup step is needed

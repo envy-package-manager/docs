@@ -11,43 +11,69 @@ Terse companion to [Projects & Manifests](/concepts/projects).
 
 | Directive | Default | Meaning |
 | --- | --- | --- |
-| `bin "<relpath>"` | **required** | Project bin directory, relative to the manifest. `bin-dir` is accepted as a synonym. |
-| `version "x.y.z"` | resolved dynamically | Pinned envy version. Without it, the bootstrap script takes the latest it can resolve. |
+| `bin "<relpath>"` | **required** | Project bin directory, relative to the manifest. |
+| `platforms "posix\|windows\|all"` | none | The OSs the bin directory serves. `posix` is macOS and Linux. Required whenever `envy install` writes the bin directory. Requires envy 0.9.0. |
+| `version "x.y.z"` | resolved dynamically | Pinned envy release, `MAJOR.MINOR.PATCH`. Without it, the bootstrap script takes the latest it can resolve. |
 | `sha256sums "<64 hex>"` | none | sha256 of the release's `SHA256SUMS` file. Requires `version`. |
 | `mirror "<url>"` | GitHub releases | Where to download envy itself. `https://`, `s3://`, and `file://` all work. |
-| `deploy "true\|false"` | `false` | Write product scripts into the bin directory. |
+| `deploy "true\|false"` | `false` | Write product scripts and [command](/concepts/environment/commands) entries into the bin directory. |
 | `root "true\|false"` | `true` | Whether [discovery](/concepts/projects#manifest-discovery) stops here. |
 | `cache-local "<path>"` | none | Project-local cache tree, relative to the manifest. Declaring it makes local the project's default. Requires envy 0.2.0. |
 | `cache-mode "local\|shared"` | implied by `cache-local` | Overrides that implication. Requires envy 0.2.0. |
 | `state-dir "<path>"` | manifest's directory | Where `envy cache --local/--shared` writes its marker. Requires envy 0.2.0. |
-| `schema "N"` | none | Manifest schema version. |
+| `schema "N"` | none | Manifest schema version, a positive integer. |
 
-Rules:
+From envy 0.9.0, every reader parses the header the same way: envy, both
+bootstrap scripts, and the four shell hooks. envy rejects anything another
+reader could see differently.
 
+- A directive is one form: `--`, a blank, `@envy`, a blank, a key of `a-z`,
+  `0-9` and `-`, a blank, and a quoted value. Blanks are spaces or tabs.
+  Anything after the closing quote is ignored.
+- There are no escapes. The value is every byte up to the next `"`.
+- A value may not be empty, start or end with a space, hold a non-ASCII or
+  control byte, or hold `!`.
+- A key may appear once.
+- `version` is `MAJOR.MINOR.PATCH`. `root` and `deploy` are `"true"` or
+  `"false"`.
+- A comment that starts `@envy` in any other form, such as `--@envy` or an
+  unquoted value, is an error rather than a comment.
 - A directive is a comment line before the manifest's first line of Lua. The
   first line of code ends the header, and a `-- @envy` comment below it is just a
   comment.
-- The last occurrence of a key wins.
-- Unknown keys are ignored, so an older envy can still read a newer manifest.
+- An unknown key is an error under the envy release that `version` pins, since
+  the manifest was written for it. Any other envy warns and reads past it, so an
+  older envy can still re-exec into a newer pin. The bootstrap scripts and hooks
+  ignore unknown keys.
 - `cache-local` and `state-dir` are relative literals anchored to the manifest's
   directory, never to your working directory. No expansion of any kind: `..`, a
   leading separator, a drive letter, `~`, `$VAR` and `%VAR%` are all rejected. An
   absolute cache root is `ENVY_CACHE_ROOT`'s job. See
   [The Cache](/concepts/cache#where-the-root-lives).
-- `bin` is anchored the same way, and since envy 0.3.2 it is validated the same
-  way: no drive letter, no leading separator, no `~`, `$` or `%`. `.` and `..`
-  stay legal, because `bin "."` is a supported flat layout and an escaping bin
-  directory is the design under `root "false"`.
-  [`deploy`](./cli/deploy.md#bin-directory-placement) judges whether a given
-  escape is safe.
-- `cache-posix` and `cache-win` were removed in envy 0.2.0 and now raise an error
-  naming `cache-local`. Because an older envy ignores keys it does not know, the
-  bootstrap launchers refuse to run one older than 0.2.0 against a manifest using
-  the new directives, rather than let it silently pick the shared cache.
+- `bin` is anchored the same way, and validated the same way: no drive letter,
+  no leading separator, no `~`, `$` or `%`. `.` and `..` stay legal, because
+  `bin "."` is a supported flat layout and an escaping bin directory is the
+  design under `root "false"`. [`envy install`](./cli/install.md) judges whether
+  a given escape is safe.
+- `platforms` takes `"posix"`, `"windows"`, or `"all"`. A machine whose OS it
+  leaves out may read the project but not change it. See
+  [Projects & Manifests](/concepts/projects#one-manifest-three-platforms).
+- `cache-posix`, `cache-win`, and `package-depot` raise an error naming what to
+  use instead: `cache-local`, and a `PACKAGE_DEPOTS` global.
 - `sha256sums` without `version` is an error. A sums pin names one release, so it
   is meaningless when the version is resolved dynamically.
-- `@envy package-depot` was removed. It now raises an error telling you to
-  declare `PACKAGE_DEPOTS` instead.
+
+Errors name the manifest:
+
+```text
+error: /src/app/envy.lua: unknown '@envy' directive 'cache-locl'
+error: /src/app/envy.lua: '@envy root' appears twice; give it once
+error: /src/app/envy.lua: malformed '@envy' directive (blank at an end of value): '-- @envy root " true"'; the form is: -- @envy <key> "<value>"
+error: /src/app/envy.lua: '@envy version' must be MAJOR.MINOR.PATCH, got '0.9'
+```
+
+The bootstrap scripts refuse a malformed, empty, or repeated directive, and a
+`version` that is not `MAJOR.MINOR.PATCH`, before they download anything.
 
 ## Globals
 
@@ -58,6 +84,7 @@ Rules:
 | `PACKAGE_DEPOTS` | array | Depot index URIs, or `{ DEPENDS, FETCH }` tables. Root manifest only. |
 | `DEFAULT_SHELL` | constant, table, or function | Shell for string verbs. See [Shells & Scripts](/concepts/shells). Root manifest only. |
 | `VENDOR_ROOT` | string | Project-relative directory that `vendor = true` entries land under. See [Vendoring](/concepts/vendoring). Root manifest only. Requires envy 0.4.0. |
+| `COMMANDS` | table | Bin directory names mapped to what they run: an argv, a function returning one, or a script. See [Project Commands](/concepts/environment/commands). Root manifest only, and a subproject's is ignored until the root assigns it. Requires envy 0.9.0. |
 
 Manifests are Lua, so `envy.subproject`, `envy.extend`, and `envy.abspath` are
 all available. See [Lua API](./lua-api.md).
@@ -73,7 +100,7 @@ all available. See [Lua API](./lua-api.md).
 | `ref` | string | Required for a git source. A full commit sha, or a branch or tag name. A short sha is an error from envy 0.5.0. |
 | `submodules` | boolean or array of strings | Git sources only. Check out the spec repository's submodules: `true` for all, or path selectors. Part of the spec's cache key. See [Submodules](/concepts/specs/fetch#submodules). Requires envy 0.5.0. |
 | `options` | table | Part of the package identity. Functions are rejected. |
-| `platforms` | array of strings | Skip this entry on other platforms. |
+| `platforms` | array of strings | Skip this entry on other platforms. Each name is `darwin`, `linux`, or `windows`, optionally with `-x86_64` or `-arm64`. From envy 0.9.0 any other name fails the load. |
 | `setup` | array of strings | Select [`SETUP`](/concepts/specs/setup) pairs by name. |
 | `needed_by` | string | One of `check`, `import`, `fetch`, `stage`, `build`, `install`. Defaults to `build`. |
 | `product` | string | Makes this a [product dependency](/concepts/dependencies/declaring#product). |
@@ -174,8 +201,9 @@ index text, a path to an index file, or an array of `{ url, sha256 }`. See
 
 ```lua title="envy.lua"
 -- @envy schema "1"
--- @envy version "0.1.10"
+-- @envy version "0.9.0"
 -- @envy bin "bin"
+-- @envy platforms "all"
 -- @envy deploy "true"
 -- @envy root "true"
 
@@ -213,7 +241,12 @@ PACKAGES = {
 
 | Message | Cause |
 | --- | --- |
-| `Manifest missing required '@envy bin' directive.` | No `bin` or `bin-dir`. |
+| `Manifest missing required '@envy bin' directive.` | No `bin`. |
+| `manifest lacks '@envy platforms'; declare the OSs its bin dir serves` | `envy install` stamps the bin directory and the header names no OSs. Add `-- @envy platforms "all"`, or `"posix"` or `"windows"`. |
+| `install: '@envy platforms "windows"' excludes this host's OS (darwin)` | This machine's OS is not one the project serves. Widen the directive to work on the project here. |
+| `unknown '@envy' directive 'x'` | A misspelled key, under the envy the manifest pins. Another envy only warns. |
+| `'@envy x' appears twice; give it once` | Each key may appear once. |
+| `malformed '@envy' directive (...)` | The line starts `-- @envy` but breaks the one form. The reason is in parentheses. |
 | `'@envy bin' must be relative, with no leading separator: '/opt/bin'` | The bin path has a leading separator, a drive letter, or a `~`, `$` or `%`. |
 | `Package cannot specify both 'source' and 'bundle' fields` | Pick one. |
 | `Package: unknown key 'x'; allowed keys are ...` | A typo, or a field that belongs on a different entry shape. |
@@ -222,7 +255,8 @@ PACKAGES = {
 | `Package with 'bundle' field requires 'spec' field` | A bundle entry needs the spec identity. |
 | `Bundle alias 'x' not found in BUNDLES table for spec '...'` | Typo, or the alias is declared in a different manifest. |
 | `'@envy sha256sums' requires '@envy version'` | Add the version, or drop the pin. |
-| `warning: deployment is disabled in <manifest>` | `deploy` is absent or false, so no product scripts were written. |
+| `warning: deployment is disabled in <manifest>` | `envy install --sync-only` ran with `deploy` absent or false, so no product scripts were written. |
+| `PACKAGES[1]: platforms: unknown platform 'macos'` | A platform name envy does not know. Use `darwin`, `linux`, or `windows`, optionally with `-x86_64` or `-arm64`. |
 | `package 'x' asks to be vendored, but the manifest sets no VENDOR_ROOT` | `vendor = true` with no `VENDOR_ROOT`. Add the global, or give the entry a path. |
 | `vendor destination collision: 'a' and 'b' both vendor to <dir>` | Two explicit paths naming one directory. Derived names escalate instead. |
 | `nested vendor destinations: ... one would be erased by the other` | One destination sits inside another, and vendoring wipes before it copies. |

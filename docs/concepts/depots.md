@@ -31,6 +31,14 @@ That is the whole consumer side. The next install checks the index before
 building anything, and a hit is downloaded, verified against its recorded
 sha256, and unpacked.
 
+An import lands whole or not at all. envy unpacks the archive beside the cache
+entry and moves it into place only once it is complete. A download that fails
+its sha256 check, or an archive that is corrupt or cut short, leaves nothing
+behind, and the package builds from source. The exception is a symlink the
+machine cannot create, on a Windows account without Developer Mode or a volume
+without links. That fails the package, because a source build would need the
+same link.
+
 `https://` works the same way. envy has an S3 client compiled in, so an `s3://`
 index uses your ambient credentials with no AWS CLI installed anywhere.
 
@@ -59,9 +67,9 @@ than a failure.
 
 ## The exact-match rule
 
-A hit requires the identity, the options, and the platform to match exactly,
-because the key is the same content hash that names the cache entry. There is no
-"close enough" and no version negotiation.
+A hit requires the identity, the options, the platform, and every dependency's
+key to match exactly, because the key is the same content hash that names the
+cache entry. There is no "close enough" and no version negotiation.
 
 That cuts both ways. A depot can never hand you the wrong bits. And a depot miss
 is not a bug: bump one option and you have named a package nobody has published

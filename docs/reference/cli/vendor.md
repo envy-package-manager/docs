@@ -9,8 +9,8 @@ Restore the [vendored](/concepts/vendoring) copies in the project tree. A
 destination that is missing, edited, or left over from an older version of its
 package is wiped and copied again from the cache. Requires envy 0.4.0.
 
-[`sync`](./sync.md) and [`install`](./install.md) already do this as part of a
-normal run, so most days you never type this command. It exists for the three
+[`install`](./install.md) already does this as part of a normal run, so most
+days you never type this command. It exists for the three
 things they cannot do: repair one package without running anything else,
 override a `vendor.auto_sync = false` exemption, and ask what has drifted
 without changing it.
@@ -36,6 +36,11 @@ envy vendor --all        [--force] [--dry-run] [--threads=<n>] [--manifest=<path
 There is no `--subproject`, and there is no default selection. Say what to
 restore or say `--all`. A bare `envy vendor` is an error, because the command
 deletes directories and "everything" is not a safe thing to assume you meant.
+
+From envy 0.9.0, `vendor` refuses on a host whose OS
+[`@envy platforms`](../manifest.md) leaves out. Under `@envy deploy "true"`, it
+first writes any product scripts the bin directory is missing for the packages
+it runs. It never updates or deletes one.
 
 ## What it touches
 
@@ -102,8 +107,8 @@ envy vendor --all --dry-run
 Every destination is hashed and compared, and each one reports what a repair
 would do and how many files it would write. Nothing under a vendored directory
 is created, deleted, or modified. Worth running in CI on a repo that commits its
-vendored trees, where a diff after a real `sync` would be a failing job rather
-than a report.
+vendored trees, where a diff after a real `install` would be a failing job
+rather than a report.
 
 ### To discard deliberate edits to an exempt copy
 
@@ -138,5 +143,5 @@ command loads decides what the paths mean. See
 ## See also
 
 - [Vendoring](/concepts/vendoring) for the manifest fields and the drift check
-- [`envy sync`](./sync.md) and [`envy install`](./install.md), which vendor as part of a normal run
+- [`envy install`](./install.md), which vendors as part of a normal run
 - [`envy hash --tree`](./hash.md#subtree-hashing) for the digest the drift check compares

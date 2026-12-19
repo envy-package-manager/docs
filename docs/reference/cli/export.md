@@ -31,6 +31,12 @@ envy export [<queries>...] [-o <dir>] [--manifest=<path>]
 | `--depot-prefix <url>` | Emit index lines with this prefix plus filename instead of the local path, which is the form a depot's index file needs. |
 | `--ignore-depot` | Ignore the depot when installing, so packages build from source rather than being re-exported from someone else's artifacts. Publishers should always set this. Env: `ENVY_IGNORE_DEPOT`. |
 
+From envy 0.9.0, `export` refuses on a host whose OS
+[`@envy platforms`](../manifest.md) leaves out. Under `@envy deploy "true"`, it
+first writes any product scripts the bin directory is missing for the packages
+it installs, as [`install`](./install.md) would. It never updates or deletes
+one.
+
 ## What gets exported
 
 | Spec | Archive contents |

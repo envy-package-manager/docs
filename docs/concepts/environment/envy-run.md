@@ -43,8 +43,8 @@ Your command's exit status becomes envy's, with no translation. On POSIX envy
 `PATH` uses the platform's separator, `:` on macOS and Linux and `;` on Windows,
 and the bin directory always lands first.
 
-That list is short on purpose. `run` installs nothing itself and deploys nothing.
-What it does is make `envy` callable by name and tell the child where the project
+That list is short on purpose. `run` installs nothing itself and writes nothing
+to the bin directory. What it does is make `envy` callable by name and tell the child where the project
 is, so the child can resolve what it needs:
 
 ```bash title="scripts/build.sh"
@@ -61,13 +61,14 @@ envy run ./scripts/build.sh
 ```
 
 Those `envy product` calls install what they name, on demand. A project can
-therefore deploy no wrappers at all and still have a working entry point, which
-is why `run` is the natural fit for projects that leave
-`@envy deploy` off.
+therefore have no product scripts at all and still have a working entry point,
+which is why `run` is the natural fit for projects that leave `@envy deploy`
+off.
 
-If a project *does* deploy wrappers, `run` makes them visible too, since they
-live in the same bin directory. `envy run make -j` then lets a Makefile call
-`cmake` by name.
+If a project *does* have [product scripts](./product-scripts.md), `run` makes
+them visible too, since they live in the same bin directory. `envy run make -j`
+then lets a Makefile call `cmake` by name. The same goes for
+[project commands](./commands.md).
 
 ## `--activate`
 
@@ -107,7 +108,7 @@ first argument:
 envy run -- ./scripts/build.sh --release
 ```
 
-If a bare `envy run` cannot find a manifest, the error suggests `--` for exactly
+If a bare `envy run` cannot find a manifest, the error suggests `--` for
 this reason.
 
 ## Where it fits
@@ -130,9 +131,9 @@ envy run ./scripts/test.sh || exit $?
   rather than warnings, since `run` has nothing to put on `PATH` otherwise.
 - Windows has no `execvp`, so envy spawns the child, waits, and forwards the
   code. Observable behavior is identical, with one extra process while it runs.
-- On Windows the child can be a `.bat` file, named without its extension.
-  `envy run my-tool` finds `bin\my-tool.bat`, so `envy run <product>` works the
-  same way on both platforms.
+- On Windows the child can be a `.exe` or a `.bat` file, named without its
+  extension. `envy run cmake` finds `bin\cmake.exe`, so `envy run <product>`
+  works the same way on both platforms.
 
 ## See also
 
@@ -140,3 +141,4 @@ envy run ./scripts/test.sh || exit $?
 - [Product Scripts](./product-scripts.md) and [Shell Hooks](./shell-hooks.md) for the other two activation paths.
 - [Package Environment](./package-env.md) for what `--activate` adds.
 - [`envy product`](../../reference/cli/product.md) for what your scripts call.
+- [`envy bin`](../../reference/cli/bin.md) for running one product or command by name.

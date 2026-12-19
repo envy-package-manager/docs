@@ -101,7 +101,7 @@ service, or a system SDK.
   `{ spec = "acme.brew@r0", source = "acme.brew.lua", setup = { "brew" } }`, and
   can then rely on Homebrew existing before its own install runs.
 - **Idempotence.** `CHECK` runs, envy takes a cross-process lock, `CHECK` runs
-  again, then `INSTALL`. Two concurrent syncs do not both install.
+  again, then `INSTALL`. Two concurrent installs do not both install.
 - **Platform filtering.** On the entry or the pair. A spec's `PLATFORMS` does
   not stop a selected pair from running.
 - **Parallelism.** Unrelated pairs run concurrently with everything else.
@@ -126,14 +126,19 @@ PRODUCTS = function(opts)
 end
 ```
 
-`script = false` matters, because there is no cache path to wrap and no wrapper
-script to deploy. `envy product libusb` answers `libusb`, which is what a build
+`script = false` matters, because there is no cache path to wrap and no product
+script to write. `envy product libusb` answers `libusb`, which is what a build
 system passing `-l` flags needs.
 
-A product that names a program can keep its wrapper. From envy 0.8.0,
-`PRODUCTS = { brew = "brew" }` deploys `bin/brew`, and the wrapper searches
+A product that names a program can keep its product script. From envy 0.8.0,
+`PRODUCTS = { brew = "brew" }` writes `bin/brew`, and the script searches
 `PATH` for `brew`, skipping itself. A relative path such as `tools/run.sh` is
 resolved from the project root.
+
+A `{{name}}` placeholder inserts a user-managed value as written, so `py -3`
+works in a script. A value with a space in its path, such as
+`C:\Program Files\Tool\tool.exe`, splits into two words. Give such a tool
+`command = { "C:\\Program Files\\Tool\\tool.exe" }` instead, and envy quotes it.
 
 ## A package-manager spec
 

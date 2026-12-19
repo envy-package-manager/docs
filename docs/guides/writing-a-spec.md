@@ -30,16 +30,16 @@ PACKAGES = {
 ```
 
 ```shell-session
-$ envy sync
-[local.ripgrep@r0] installed (1.9s)
-deploy: 1 product script(s) (1 created, 0 updated, 0 unchanged, 0 removed)
+$ envy install
+deploy: 2 product script(s) (2 created, 0 updated, 0 unchanged, 0 removed)
+[local.ripgrep@r0] installed (0.4s)
 $ rg --version
-ripgrep 14.1.1
+ripgrep 14.1.1 (rev 4649aa9700)
 ```
 
 envy downloaded the archive, extracted it, and the extracted tree *is* the
 package. There is no `BUILD` and no `INSTALL`, because the defaults already do
-the right thing. `strip = 1` removes the wrapper directory the tarball has, so
+the right thing. `strip = 1` removes the top-level directory the tarball has, so
 `rg` lands at the top of the package.
 
 Iterate with a `local.*` identity like this. That namespace is reserved for
@@ -157,8 +157,8 @@ Everything a consumer should reach goes in `PRODUCTS`:
 PRODUCTS = { rg = "rg" .. envy.EXE_EXT }
 ```
 
-Executable products get [wrapper scripts](/concepts/environment/product-scripts)
-deployed. Anything not executable takes `script = false`:
+Executable products get [product scripts](/concepts/environment/product-scripts)
+in the project's bin directory. Anything not executable takes `script = false`:
 
 ```lua
 PRODUCTS = {
@@ -178,10 +178,10 @@ If no prebuilt archive exists, add `BUILD` and `INSTALL`:
 STAGE = { strip = 1 }
 
 BUILD = function(install_dir, stage_dir, fetch_dir, tmp_dir, opts)
-  return envy.template([[
-    ./configure --prefix={{prefix}}
+  return ([[
+    ./configure --prefix=%s
     make -j
-  ]], { prefix = install_dir })
+  ]]):format(install_dir)
 end
 
 INSTALL = "make install"
@@ -190,25 +190,29 @@ INSTALL = "make install"
 `install_dir` matters: an autotools package bakes its prefix into the binaries, so
 it has to be configured with its final location rather than moved afterward.
 
-If the build needs other tools, declare them and resolve them by product name:
+If the build needs other tools, declare them and name them as `{{product}}`
+placeholders:
 
 ```lua
 DEPENDENCIES = { { product = "cmake" }, { product = "ninja" } }
 
 BUILD = function(install_dir, stage_dir, fetch_dir, tmp_dir, opts)
-  return envy.template([[
-    {{cmake}} -G Ninja -DCMAKE_INSTALL_PREFIX={{prefix}} -S . -B build
+  return ([[
+    {{cmake}} -G Ninja -DCMAKE_MAKE_PROGRAM={{ninja}} -DCMAKE_INSTALL_PREFIX=%s -S . -B build
     {{ninja}} -C build install
-  ]], {
-    cmake = envy.product("cmake"),
-    ninja = envy.product("ninja"),
-    prefix = install_dir,
-  })
+  ]]):format(install_dir)
 end
 ```
 
-The dependency edge makes `envy.product` legal, and guarantees cmake is
-installed before `BUILD` runs. On a machine with neither tool, the first
+From envy 0.9.0, a phase script expands each placeholder to the product's path
+before the shell runs it. The dependency edge makes the name legal, and
+guarantees cmake is installed before `BUILD` runs. A placeholder with no edge
+behind it is an error that names the `{ product = "cmake" }` dependency to add.
+
+In a project with `@envy deploy "true"`, the build also finds those products by
+bare name on `PATH`, so a Makefile that calls `ninja` gets the pinned one. Use a
+placeholder wherever the build records the tool's location, as
+`-DCMAKE_MAKE_PROGRAM` does. On a machine with neither tool, the first
 `brotli --version` installs all three:
 
 ![A terminal session. brotli is not installed. Inside the project, brotli
@@ -239,9 +243,9 @@ sharing:
 
 Bump the revision, `@r0` to `@r1`, whenever the spec's shape changes in a way
 that is not backward compatible: a renamed product, a new required option, a
-different install layout. A cache entry is keyed on identity plus options and not
-on spec contents, so the revision is how you tell envy and your users that this is
-a different thing.
+different install layout. A cache entry is keyed on identity, options, and
+dependencies, not on spec contents, so the revision is how you tell envy and your
+users that this is a different thing.
 
 ## Debugging while you write
 
@@ -251,7 +255,7 @@ a different thing.
 | See what is inside an archive | `envy extract /tmp/x /tmp/peek` |
 | Test an `only` glob list | `envy extract /tmp/x /tmp/peek --only 'bin/*'` |
 | Try a Lua helper | `envy lua /tmp/probe.lua` |
-| See why a package rebuilt | `envy --verbose sync <query>` |
+| See why a package rebuilt | `envy --verbose install <query>` |
 
 ## See also
 

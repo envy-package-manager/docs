@@ -6,8 +6,8 @@ title: Shell Integration
 # Shell Integration
 
 Optional. Teach your shell to activate each project as you `cd` around: its bin
-directory on `PATH`, so `cmake` means the project's cmake without a path or a
-wrapper prefix, plus any variables its packages declare.
+directory on `PATH`, so `cmake` means the project's cmake without a `./bin/`
+prefix, plus any variables its packages declare.
 
 ## Setup
 
@@ -53,16 +53,16 @@ Three Windows notes:
 - Your execution policy has to allow running your own profile. `RemoteSigned` is
   enough, since the hook is a local file. This is separate from spec scripts,
   which envy runs with `-ExecutionPolicy Bypass` on a temp file.
-- `cmd.exe` has no hook. Use the committed `bin\envy.bat` and `bin\<tool>.bat`
-  wrappers there, or `envy run`. From envy 0.8.0, `bin\envy activate cmd`
+- `cmd.exe` has no hook. Call the committed product scripts there, such as
+  `bin\cmake`, or use `envy run`. From envy 0.8.0, `bin\envy activate cmd`
   activates the session by hand.
 
-envy maintains the hook file itself, in the user-wide cache. Any earlier envy
-command has already created it. If it is missing, `envy shell` says so and tells
-you what to run. Hooks live only in the user-wide cache, so a project on its own
-cache tree (`@envy cache-local`, or `envy cache --local`) writes none.
-If every project you have is local, run one envy command in a project on the
-user-wide cache, or set `ENVY_CACHE_ROOT`. See
+envy maintains the hook file itself, in the user-wide cache. `envy shell` writes
+it if it is missing, and any envy command that uses the user-wide cache keeps it
+current. Hooks live only in the user-wide cache, so a project on its own cache
+tree (`@envy cache-local`, or `envy cache --local`) writes none. If every
+project you have is local, run `envy shell` outside all of them, or set
+`ENVY_CACHE_ROOT`. See
 [Shell Hooks](/concepts/environment/shell-hooks#hooks-are-a-user-wide-feature).
 
 ## What it does
@@ -87,7 +87,7 @@ project, it activates it: the bin directory goes first on `PATH`,
 [`ENV`](/concepts/environment/package-env) is applied, and the prompt gains a 🦝
 marker. Leaving restores every variable the project changed. Switching between
 projects does both in one step. After envy installs something, including a
-wrapper installing its tool on first use, the next prompt refreshes the
+product script installing its tool on first use, the next prompt refreshes the
 activation with what was installed.
 
 ![A terminal session. python3 -V prints the system Python, then a different

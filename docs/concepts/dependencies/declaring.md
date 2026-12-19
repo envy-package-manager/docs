@@ -49,7 +49,8 @@ DEPENDENCIES = {
 }
 ```
 
-Both forms make `envy.product("ninja")` legal inside the verbs of this spec. See
+Both forms make `{{ninja}}` and `envy.product("ninja")` legal inside the verbs of
+this spec. See
 [Products](../specs/products.md).
 
 ## Weak
@@ -123,13 +124,14 @@ DEPENDENCIES = {
 
 ## Scoping and hygiene
 
-- **Dependencies compose transitively, but access does not.** Your dependency's
-  dependencies are in the graph and you do not declare them. Reaching one from
-  Lua is a different question: `envy.product`, `envy.package` and
-  `envy.loadenv_spec` answer from your own entries only. A provider you reach
-  only through someone else's edge is refused by name, because that edge ordered
-  the payload for them and not for you. Declare it yourself and the two entries
-  share one package.
+- **Dependencies compose transitively.** Your dependency's dependencies are in
+  the graph and you do not declare them. From envy 0.9.0, product names reach
+  them too: `{{name}}` and `envy.product` resolve a provider anywhere below your
+  own entries, once the phase has reached the `needed_by` of the entry that leads
+  there. `envy.package` and `envy.loadenv_spec` answer from your own entries only.
+  They refuse an identity you reach only through someone else's edge, because
+  that edge ordered the payload for them and not for you. Declare it yourself and
+  the two entries share one package.
 - **Identical packages are shared.** The same `(identity, options, platform)`
   anywhere in the graph is one package, whether it arrived from a manifest entry
   or from three specs that each wanted it.

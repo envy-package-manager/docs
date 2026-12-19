@@ -30,10 +30,10 @@ before the subcommand.
 Default output is one line per package that did something:
 
 ```shell-session
-$ envy sync
+$ envy install
+deploy: 4 product script(s) (4 created, 0 updated, 0 unchanged, 0 removed)
 [envy.ninja@r0] imported from depot (0.4s)
 [local.mytool@r1] installed (3.2s)
-deploy: 4 product script(s) (4 created, 0 updated, 0 unchanged, 0 removed)
 ```
 
 ## A run with no work is silent
@@ -41,12 +41,20 @@ deploy: 4 product script(s) (4 created, 0 updated, 0 unchanged, 0 removed)
 On a terminal, a package that did nothing prints no line. Since envy 0.4.2 a
 package only prints one if it fetched, built, installed, imported, vendored, or
 ran a [`SETUP`](/concepts/specs/setup) pair. A cache hit that copied no files
-and ran no pair did none of those, so a second `envy sync` over a warm cache
+and ran no pair did none of those, so a second `envy install` over a warm cache
 prints nothing.
 
-The `deploy:` summary works the same way, and has for longer: it prints only
-when a wrapper was created, updated, or removed. So `envy sync` on a project
-that is already correct prints nothing at all.
+The `deploy:` summary works the same way: it prints only when a product script
+was created, updated, or removed. So `envy install` on a project that is
+already correct prints nothing at all.
+
+One line is the exception. From envy 0.9.0, a whole-manifest install that finds
+[package state](./cli/state.md) no package on this machine uses names it each
+time, until you remove it or `-q` silences it:
+
+```text
+Unused package state: acme.old (./bin/envy state clean <name> removes one)
+```
 
 Since envy 0.4.3 it writes no bytes at all. Earlier versions opened the live
 region on every run, so one with no work still wrote the escape sequences that
@@ -60,11 +68,11 @@ use `--verbose`, which prints a line for every one.
 `cache hit` lines come back, so the log lists every package in the run:
 
 ```shell-session
-$ envy sync 2> sync.log ; cat sync.log
+$ envy install 2> install.log ; cat install.log
+deploy: 4 product script(s) (4 created, 0 updated, 0 unchanged, 0 removed)
 [envy.cmake@r0] cache hit
 [envy.ninja@r0] imported from depot (0.4s)
 [local.mytool@r1] installed (3.2s)
-deploy: 4 product script(s) (4 created, 0 updated, 0 unchanged, 0 removed)
 ```
 
 A CI log is therefore complete whether or not the cache was warm. If a pipeline
@@ -77,7 +85,7 @@ in a log.
 `--verbose` adds the reasoning behind each of those lines:
 
 ```shell-session
-$ envy --verbose sync
+$ envy --verbose install
 [2026-08-22 14:58:45.135] [DBG] Loading manifest (123 bytes)
 [2026-08-22 14:58:45.135] [DBG] [local.fstr@r1] spec: cache-managed
 [2026-08-22 14:58:45.135] [DBG] [local.fstr@r1] check: miss — building
@@ -107,6 +115,7 @@ stdout, so any of these is safe to capture:
 | [`git-resolve`](./cli/git-resolve.md) | one commit sha |
 | [`import`](./cli/import.md) | the imported package directory |
 | [`cache`](./cli/cache.md) | the usage report |
+| [`state`](./cli/state.md) | the state usage report |
 
 Everything else prints nothing to stdout. `envy product cmake > path.txt` gets a
 path and nothing else, with the progress narrative still visible on your
@@ -125,9 +134,9 @@ envy export -o out --depot-prefix s3://bucket/ | Out-File -FilePath index.txt -E
 ## Traces
 
 ```bash
-envy --trace sync                          # human-readable, to stderr
-envy --trace=file:trace.jsonl sync         # JSONL, to a file
-envy --trace=stderr,file:trace.jsonl sync  # both
+envy --trace install                          # human-readable, to stderr
+envy --trace=file:trace.jsonl install         # JSONL, to a file
+envy --trace=stderr,file:trace.jsonl install  # both
 ```
 
 A file sink survives a [re-exec](/concepts/reproducibility#re-exec-running-the-version-the-manifest-pins).
@@ -146,7 +155,7 @@ POSIX-looking path is never mistaken for a flag either.
 The stderr form is one event per line:
 
 ```shell-session
-$ envy --trace sync
+$ envy --trace install
 trace_start schema=2
 spec_registered spec=local.fstr@r1 key=local.fstr@r1
 phase_start spec=local.fstr@r1 phase=check
@@ -202,15 +211,15 @@ version.
 | Event | Fields |
 | --- | --- |
 | `lua_ctx_package_access` | `target`, `current_phase`, `needed_by`, `allowed`, `reason` |
-| `lua_ctx_product_access` | `target`, `provider`, `current_phase`, `needed_by`, `allowed`, `reason` |
+| `lua_ctx_product_access` | `target`, `provider`, `current_phase`, `needed_by`, `allowed`, `reason`. One per `envy.product` call, and from envy 0.9.0 one per `{{name}}` placeholder a phase expands. |
 | `lua_ctx_loadenv_spec_access` | `target`, `subpath`, `current_phase`, `needed_by`, `allowed`, `reason` |
 | `lua_ctx_loadenv_bundle` | `alias`, `target`, `subpath`, `root`. A manifest reaching into a bundle before its own global scope has finished, via [`envy.loadenv_bundle`](./lua-api.md#envyloadenv_bundlealias-module). `alias` is the `BUNDLES` key it named, `root` where the payload landed. Requires envy 0.4.6. |
 
-**Depot, products, deploy**
+**Depot, products, bin directory**
 
 | Event | Fields |
 | --- | --- |
-| `depot_check` | `sha`, `result`, one of `hit`, `miss`, `sha_mismatch` |
+| `depot_check` | `sha`, `result`, one of `hit`, `miss`, `sha_mismatch`, `import_failed`. `import_failed` is a corrupt or truncated archive, which leaves nothing in the cache and builds from source. Requires envy 0.9.0. |
 | `depot_wait` | `duration_ms`, `result`, one of `ready`, `bootstrap`, `failed`. One package's block on the merged depot index, closed out. `bootstrap` means the wait ended because the package joined the depot's own `DEPENDS` closure, which exempts it from consulting the index. |
 | `default_shell_resolving` | `depends`. The `#default_shell` task starting, and how many packages it must install before the `SHELL` function can name one. The subject is the synthetic consumer. |
 | `default_shell_resolved` | `shell`, one of `bash`, `sh`, `cmd`, `powershell` for a built-in, or `file`/`inline` for a custom shell naming an interpreter. Emitted once for the run. |
@@ -245,7 +254,7 @@ version.
 **Why did this rebuild?**
 
 ```bash
-envy --trace=file:t.jsonl sync && grep -E 'cache_(hit|miss)' t.jsonl
+envy --trace=file:t.jsonl install && grep -E 'cache_(hit|miss)' t.jsonl
 ```
 
 A `cache_miss` names the key that was not found. Compare it to the key in a
@@ -289,6 +298,8 @@ Stack traceback:
 
 Spec file: /tmp/project/user.lua:11
 Declared in: /tmp/project/envy.lua
+Phase: BUILD
+Options: {}
 ```
 
 **Why did a vendored directory get rewritten?**
@@ -304,7 +315,7 @@ comparison with [`envy hash --tree`](./cli/hash.md#subtree-hashing) on that path
 or ask for the same report without a repair with
 [`envy vendor --all --dry-run`](./cli/vendor.md).
 
-**What did deploy actually change?**
+**Which product scripts changed?**
 
 ```shell-session
 $ grep deploy_script t.jsonl

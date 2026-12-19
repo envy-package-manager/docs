@@ -21,14 +21,20 @@ read them in order, this page is also a reasonable tour of the model.
 - **Identity**: a namespaced, versioned spec name such as `acme.gcc@r1`. The
   `@r1` versions the spec, not the tool it installs. The `local.*` namespace is
   reserved for project-local specs.
-- **Package**: one concrete installation, keyed by `(identity, options,
-  platform)`. Different options coexist as different packages.
+- **Package**: one concrete installation, keyed by its identity, options,
+  platform, and dependencies. Different options coexist as different packages.
 - **[Options](/concepts/specs/options)**: the per-entry `options = { ... }`
   table. Validated by the spec, passed to every verb, and part of the package's
   identity.
 - **[Product](/concepts/specs/products)**: a named thing a package offers
   consumers. An executable such as `cmake`, or a plain value such as a header
   file path. Consumers ask for the product name, never the install path.
+- **[Product script](/concepts/environment/product-scripts)**: a small file in
+  the project's bin directory, one per executable product. It installs the
+  package on first use and runs the tool. Committed, so a fresh clone works.
+- **[Project command](/concepts/environment/commands)**: a name in the bin
+  directory that runs a command line or a script the root manifest declares in
+  `COMMANDS`, after installing what it needs.
 - **[Dependency](/concepts/dependencies)**: a package another package needs,
   with control over how early it is needed, down to "before I can fetch".
 - **[Bundle](/concepts/dependencies/bundles)**: a versioned container shipping

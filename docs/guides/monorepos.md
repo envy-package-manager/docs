@@ -26,9 +26,10 @@ A shared subproject carries a real manifest, marked as not a root:
 
 ```lua title="libs/common/envy.lua"
 -- @envy schema "1"
--- @envy version "0.7.0"
--- @envy sha256sums "a17e9c4f...c93f"
+-- @envy version "0.9.0"
+-- @envy sha256sums "e4ae5d39...df50"
 -- @envy bin "bin"
+-- @envy platforms "all"
 -- @envy deploy "true"
 -- @envy root "false"
 
@@ -52,9 +53,10 @@ The root loads it as a subproject and adds what only the top level needs:
 
 ```lua title="envy.lua"
 -- @envy schema "1"
--- @envy version "0.7.0"
--- @envy sha256sums "a17e9c4f...c93f"
+-- @envy version "0.9.0"
+-- @envy sha256sums "e4ae5d39...df50"
 -- @envy bin "bin"
+-- @envy platforms "all"
 -- @envy deploy "true"
 -- @envy root "true"
 
@@ -75,8 +77,8 @@ list you inherited. It needs **envy 0.7.0 or newer**.
 A subproject's entry keeps resolving against the manifest that declared it:
 
 - `source = "envy/acme.protoc.lua"` in the subproject means
-  `libs/common/envy/acme.protoc.lua`, whether you sync it on its own or load it
-  from the root.
+  `libs/common/envy/acme.protoc.lua`, whether you install it on its own or load
+  it from the root.
 - `bundle = "envy"` in the subproject resolves against its own `BUNDLES`. The
   root does not re-export it, and it can define its own `envy` alias pointing
   somewhere else.
@@ -148,18 +150,18 @@ By default, commands anywhere in the tree act on the root:
 
 ```shell-session
 $ cd libs/common
-$ ./bin/envy sync          # syncs the whole superproject
+$ ./bin/envy install           # installs the whole superproject
 ```
 
 `--subproject` stops discovery at the nearest manifest instead:
 
 ```shell-session
 $ cd libs/common
-$ envy sync --subproject   # syncs only this subproject, into its own bin dir
+$ envy install --subproject    # only this subproject, into its own bin dir
 ```
 
-That is available on [`sync`](../reference/cli/sync.md),
-[`deploy`](../reference/cli/deploy.md), and [`use`](../reference/cli/use.md).
+That is available on [`install`](../reference/cli/install.md) and
+[`use`](../reference/cli/use.md).
 `--manifest <path>` names one outright from anywhere.
 
 The global `--project <dir>` starts the walk somewhere other than your current
@@ -167,7 +169,7 @@ directory, so you can act on the superproject from outside the tree without a
 `cd`:
 
 ```shell-session
-$ envy --project ~/src/monorepo/libs/common sync   # syncs the superproject
+$ envy --project ~/src/monorepo/libs/common install   # installs the superproject
 ```
 
 The walk still climbs to the root from there, so that is the same project
@@ -199,7 +201,7 @@ if not envy.IS_SUBPROJECT then
 end
 ```
 
-Syncing the subproject on its own takes that branch. So does `--subproject`,
+Installing the subproject on its own takes that branch. So does `--subproject`,
 which makes it the root. Loading it from the superproject does not, so the
 superproject's own compiler pin applies.
 
@@ -210,8 +212,8 @@ different envy versions. Keep them equal in practice, and remember
 [`envy use`](../reference/cli/use.md) edits one manifest at a time:
 
 ```bash
-envy use 0.7.0
-cd libs/common && envy use 0.7.0 --subproject
+envy use 0.9.0
+cd libs/common && envy use 0.9.0 --subproject
 ```
 
 When the superproject loads the subproject, envy runs the version the root pins.
@@ -236,7 +238,7 @@ envy joins, and its header does nothing:
 
 | Directive in a subproject's manifest | Effect |
 | --- | --- |
-| `bin`, `deploy` | None. Products deploy into the root's bin directory. |
+| `bin`, `deploy`, `platforms` | None. Product scripts go into the root's bin directory, for the OSs the root declares. |
 | `cache-local`, `cache-mode`, `state-dir` | None. One cache tree per run, from the root header. |
 | `version`, `sha256sums`, `mirror` | None, beyond the version check above. The launchers read the root header only. |
 | `root` | None. Discovery never sees the file. |
@@ -244,7 +246,7 @@ envy joins, and its header does nothing:
 One run means one tree, one cache root, and one envy binary, all decided from the
 root header before any Lua runs.
 
-The header applies when you sync the subproject on its own. envy ignores it when
+The header applies when you install the subproject on its own. envy ignores it when
 the superproject loads the subproject.
 
 Because discovery never resolves a subproject's manifest, it produces no
@@ -252,7 +254,7 @@ Because discovery never resolves a subproject's manifest, it produces no
 `subproject_loaded`:
 
 ```shell-session
-$ envy --trace=file:t.jsonl sync
+$ envy --trace=file:t.jsonl install
 $ grep subproject_loaded t.jsonl
 {"seq":2,"ts":"2026-11-13T15:51:51.949Z","tid":0,"event":"subproject_loaded","path":"/src/app/libs/common/envy.lua","parent":"/src/app/envy.lua"}
 ```
@@ -261,22 +263,22 @@ See [Logging & Tracing](../reference/observability.md).
 
 ## Each manifest has its own bin directory
 
-`@envy bin` is per manifest, so the subproject's wrappers land in
-`libs/common/bin` when you sync it with `--subproject`, and the root's land in
+`@envy bin` is per manifest, so the subproject's product scripts land in
+`libs/common/bin` when you install it with `--subproject`, and the root's land in
 `bin`. Both are committed. A subproject needs its own bin directory to be usable
 standalone.
 
-Each bin directory also needs its own Windows flavor. `--platform` applies to the
-manifest being synced, not to the repo, so a cross-platform monorepo runs it per
-manifest:
+`@envy platforms` is per manifest too. Each bin directory serves the OSs its own
+manifest declares, so a cross-platform monorepo writes `"all"` in every header
+that names a bin directory, and keeps each one current:
 
 ```bash
-envy sync --platform all                                  # root
-envy sync --subproject --platform all                     # from inside libs/common
+envy install                    # root
+envy install --subproject       # from inside libs/common
 ```
 
-Miss one and Windows developers get a working root and a subproject they cannot
-bootstrap.
+A subproject that declares `"posix"` gives Windows developers a working root and
+a subproject they cannot bootstrap on its own.
 
 ## Vendoring is per repo, not per subproject
 
@@ -290,7 +292,7 @@ VENDOR_ROOT = common.VENDOR_ROOT
 
 Destinations follow the same rule. `vendor = "third_party/nanocobs"` on a
 subproject's entry is resolved against whichever manifest is the root of the run,
-so it means `libs/common/third_party/nanocobs` when the subproject is synced
+so it means `libs/common/third_party/nanocobs` when the subproject is installed
 standalone and `third_party/nanocobs` when the superproject drives it. Unlike
 `source` paths, a `vendor` path does not follow the file that wrote it.
 
@@ -314,9 +316,32 @@ PACKAGE_DEPOTS = envy.extend({ "s3://acme-envy-packages/packages.txt" },
 
 Using a depot means trusting its prebuilt artifacts.
 
+## The root manifest picks the commands
+
+A subproject can declare [`COMMANDS`](/concepts/environment/commands) for its own
+bin directory. When a superproject loads the subproject, those commands do
+nothing until the root takes some:
+
+```lua title="libs/common/envy.lua"
+COMMANDS = {
+  configure = { "{{cmake}}", "-G", "Ninja", "-DCMAKE_MAKE_PROGRAM={{ninja}}" },
+}
+```
+
+```lua title="envy.lua"
+COMMANDS = common.COMMANDS                          -- all of them
+-- COMMANDS = { configure = common.COMMANDS.configure }  -- or one
+```
+
+The root's bin directory then gets a `configure` entry, and
+`configure -B out` runs cmake with the caller's arguments appended. A relative
+program path in a command resolves against the root project, even in an entry
+the subproject declared. Build such paths from the subproject's
+`envy.PROJECT_ROOT`. Requires envy 0.9.0.
+
 ## See also
 
 - [Manifest Discovery](/concepts/projects#manifest-discovery) for the exact walk.
 - [`envy.subproject`](../reference/lua-api.md#envysubprojectdir) for the full signature.
 - [Projects & Manifests](/concepts/projects) for the composition helpers.
-- [`envy sync --subproject`](../reference/cli/sync.md)
+- [`envy install --subproject`](../reference/cli/install.md)

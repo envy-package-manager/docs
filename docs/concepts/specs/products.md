@@ -21,12 +21,12 @@ Values are relative to the package directory. envy resolves them against `pkg/`
 when queried.
 
 :::warning[A product is not necessarily a script]
-Executable products get [wrapper scripts](../environment/product-scripts.md)
-deployed. But a product can be any named value: a header path for a header-only
-library, a shared library, a data directory, an apt package name. Mark those
-`script = false`. They deploy nothing, and consumers reach them through
-`envy product <name>` or `envy.product(name)`. Header-only packages need no
-bin-directory tricks.
+Executable products get [product scripts](../environment/product-scripts.md)
+in the project's bin directory. But a product can be any named value: a header
+path for a header-only library, a shared library, a data directory, an apt
+package name. Mark those `script = false`. They get no script, and consumers
+reach them through `envy product <name>`, `{{name}}` in a script, or
+`envy.product(name)`. Header-only packages need no bin-directory tricks.
 :::
 
 ## Declaring products
@@ -51,12 +51,26 @@ PRODUCTS = {
 | Field | Meaning |
 | --- | --- |
 | `value` | A path relative to the package directory, or a raw value for [user-managed](./user-managed.md) packages. Required unless the product is a [command](#commands). |
-| `command` | An argv instead of a path. See [Commands](#commands). Requires envy 0.8.0. |
-| `script` | Deploy a wrapper script for it. Defaults to `true`. |
-| `platforms` | Which wrapper flavors to deploy, for example `{ "windows" }` for a `.bat` only. See [Platforms](./platforms.md#how-1-2-and-4-combine). |
+| `command` | An argv instead of a path, or a function returning one. See [Commands](#commands). Requires envy 0.8.0, and 0.9.0 for a function. |
+| `script` | Write a product script for it into the bin directory. Defaults to `true`. |
+| `platforms` | Which OSs get its product script, for example `{ "windows" }` for the Windows one only. See [Platforms](./platforms.md#how-1-2-and-4-combine). |
 
 Directory products and file products are both common. A build system usually
 wants the include directory, while a dependency edge wants the file.
+
+### Product names
+
+A key is printable ASCII with no whitespace, no quotes, and none of
+`` $ % \ ! ` { } ``. A key with a product script also names a file in the bin
+directory of every OS the project serves, so from envy 0.9.0 it follows the
+file-name rules on [Product Scripts](../environment/product-scripts.md). For
+example, it cannot end in `.exe` or `.bat`, or be `envy` or `bash`. A
+`script = false` key skips those rules. A key that breaks one fails when the
+spec loads:
+
+```text
+error: PRODUCTS key 'gn.bat' ends in '.bat', the bin-dir name of another product's Windows file in spec 'acme.gn@r0'
+```
 
 ### Function, computed from options
 
@@ -112,18 +126,16 @@ a script that runs under another product's interpreter, or for a tool that
 always needs fixed flags. Each `{{name}}` in the list is another product:
 
 ```lua
-DEPENDENCIES = { { product = "node" }, { product = "java" } }
+DEPENDENCIES = { { product = "java" } }
 
 PRODUCTS = {
-  ["yarn.cjs"]   = { value = "lib/yarn.cjs", script = false },
-  yarn           = { command = { "{{node}}", "{{yarn.cjs}}" } },
   ["gradle.jar"] = { value = "lib/gradle.jar", script = false },
   gradle         = { command = { "{{java}}", "-Xmx2g", "-jar", "{{gradle.jar}}" } },
 }
 ```
 
-`./bin/yarn install` runs `node .../lib/yarn.cjs install`. envy fills in the
-names each time the command runs, so nothing is written into the package.
+`gradle build` runs `java -Xmx2g -jar .../lib/gradle.jar build`. envy fills
+in the names each time the command runs, so nothing is written into the package.
 
 - A command takes `command` in place of `value`. `script` and `platforms` work
   the same as for a path.
@@ -138,47 +150,135 @@ names each time the command runs, so nothing is written into the package.
 - A path product can sit inside an element, as in `--node={{node}}`. A command
   product must fill a whole element, and its arguments are spliced in. A command
   that reaches itself is an error.
-- A command's own files are path products of its package, like `yarn.cjs`
-  above. Mark them `script = false` unless they run on their own.
 - The first element is the program. An absolute path runs as is. A bare name is
-  searched on `PATH`.
+  searched on `PATH`. A relative path is an error in a cache-managed spec, so
+  join the file to `pkg_dir` in a function instead.
+
+From envy 0.9.0, `command` can be a function. It gets the same arguments as
+[`ENV`](../environment/package-env.md): `pkg_dir`, `pkg_state_dir`, and a copy
+of the options. It returns the list. This is how a command reaches its own
+files without declaring them as public products:
+
+```lua
+DEPENDENCIES = { { product = "node" } }
+
+PRODUCTS = {
+  yarn = { command = function(pkg_dir, pkg_state_dir, opts)
+    return { "{{node}}", pkg_dir .. "lib/yarn.cjs",
+             "--cache-folder=" .. envy.path.trim(pkg_state_dir) }
+  end },
+}
+```
+
+envy calls the function each time it needs the command: when the tool runs, when
+it lists products, and when it validates the graph. That is often before the
+package installs, so build strings from the arguments and never read files from
+the payload. `pkg_dir` is `nil` for a user-managed package. Trim a directory that
+ends an argument with [`envy.path.trim`](../../reference/lua-api.md#paths),
+because PowerShell 5.1 cannot pass a trailing `\` next to a space.
 
 `envy product yarn` prints the command line, quoted for the platform's shell.
-`envy product --json` lists it as an array. A spec runs it with
-[`envy.product_command`](/reference/lua-api#envyproduct_commandname-shell),
-because `envy.product` only returns paths.
+`envy product --json` lists it as an array. A spec runs it by writing `{{yarn}}`
+in a script, as the next section shows. `envy.product` returns paths only, so it
+refuses a command product.
 
-## The three consumption surfaces
+## The four consumption surfaces
 
 | Surface | How | Who uses it |
 | --- | --- | --- |
-| Deployed wrapper | `cmake` | humans, Makefiles, anything expecting a normal executable |
+| Product script | `cmake` | humans, Makefiles, build steps, anything expecting a normal executable |
+| Placeholder | `{{cmake}}` in a script envy runs | other specs' string verbs, SETUP pairs, `envy.run` |
 | CLI | [`envy product cmake`](../../reference/cli/product.md), `envy product --json` | build-system glue, scripts, `envy run` users |
-| Lua | `envy.product("ninja")`, `envy.product_command("yarn")` | other specs, during `BUILD` and `INSTALL` |
+| Lua | `envy.product("ninja")` | other specs' Lua code, during `BUILD` and `INSTALL` |
 
-From Lua, the usual shape is a product feeding a generated script:
+Asking for a product installs its provider on demand, which is why a product
+script works on a machine that has never installed anything. The script calls
+[`envy bin`](../../reference/cli/bin.md), and the package installs before the
+tool runs.
+
+## Naming products in scripts
+
+From envy 0.9.0, a script that envy runs names a product as `{{name}}`. envy
+replaces each one before any shell reads the text:
 
 ```lua
 DEPENDENCIES = { { product = "cmake" }, { product = "ninja" } }
 
-BUILD = function(install_dir, stage_dir, fetch_dir, tmp_dir, opts)
-  return envy.template([[
-{{cmake}} -G Ninja -DCMAKE_MAKE_PROGRAM={{ninja}} -S . -B build
-{{ninja}} -C build
-]], { cmake = envy.product("cmake"), ninja = envy.product("ninja") })
+BUILD = [[
+{{cmake}} -B out -G Ninja -DCMAKE_MAKE_PROGRAM={{ninja}} -DCMAKE_BUILD_TYPE=Release
+{{ninja}} -C out
+]]
+```
+
+Placeholders work in string `STAGE`, `BUILD`, and `INSTALL` verbs, in a string a
+verb function returns, in a [SETUP](./setup.md) pair's `CHECK` and `INSTALL`
+strings, and in the script passed to [`envy.run`](../../reference/lua-api.md#processes).
+The script never names a cache path, so it works wherever the cache lives.
+
+- **A name resolves the way `envy.product` does.** It is one of the spec's own
+  products, or a product of any package in its dependency closure, reached
+  through a dependency whose `needed_by` the current phase has reached. The
+  default `needed_by` is `build`. A name outside the closure fails, naming it:
+
+  ```text
+  error: acme.tool@r0 BUILD: pkg 'acme.tool@r0' does not declare product dependency on 'ninja'; for the braces themselves write '{{{{ninja}}}}'
+  ```
+
+- **A path product becomes its path, unquoted.** It reads the same inside a
+  word, inside quotes, or in a heredoc, and a trailing separator is dropped. A
+  cache path must hold only letters, digits, and `/ : . _ + @ ~ -`, plus `\` on
+  Windows, so it needs no quoting. A cache root with a space in it is an error
+  that says to move the cache with `--cache-root` or `ENVY_CACHE_ROOT`. On
+  Windows, an account name with a space puts one in the default cache root. A
+  user-managed value goes in as written.
+- **A command product becomes its argv, quoted for the shell.** It has to fill
+  whole words, so `{{yarn}} install` and `$({{yarn}} bin)` work, while
+  `"{{yarn}}"` and `X={{yarn}}` are errors.
+- **`{{{{x}}}}` is the text `{{x}}`.** Use it for a template language that
+  shares the syntax, such as `docker ps --format '{{{{.ID}}}}'`. Text that may
+  hold `{{` from elsewhere belongs in `envy.run`'s `env`, which envy does not
+  expand.
+- **A custom shell takes path products only.** envy does not know how to quote
+  for a [custom `DEFAULT_SHELL`](../shells.md), so a command product there is an
+  error.
+- **Mistakes fail early.** When a package is not in the cache, envy checks the
+  placeholders in its string verbs before it fetches anything, and checks the
+  selected SETUP strings before any pair runs.
+
+To use a product from Lua code rather than from script text, call
+`envy.product(name)`. It returns the same path as a string, under the same
+rules:
+
+```lua
+DEPENDENCIES = { { product = "doctest_cpp_h" } }
+
+BUILD = function(install_dir, stage_dir)
+  envy.copy(envy.product("doctest_cpp_h"),
+            envy.path.join(stage_dir, "third_party", "doctest.h"))
 end
 ```
 
-`envy.product` returns the provider's absolute path, so the script never names a
-cache path. It resolves declared dependencies only, and only once the dependency
-is ready for the phase you call from. An undeclared name is an error rather than
-a lookup, and a product declared `needed_by = "build"`, the default, cannot be
-resolved during `FETCH`. See
-[BUILD](./build.md#function-using-dependency-products).
+### Bare names on `PATH`
 
-Asking for a product installs its provider on demand, which is why a deployed
-wrapper works on a machine that has never synced. The wrapper calls
-`envy product --run`, and the package installs before the tool runs.
+A build often runs scripts the spec did not write, such as a Makefile or a
+project's own Python, which call tools by bare name. From envy 0.9.0, when the
+manifest stamps product scripts (`@envy deploy "true"` and `@envy platforms`),
+envy puts the project's bin directory on `PATH` for `FETCH`, `STAGE`, `BUILD`,
+and `INSTALL`, behind the `PATH` of the dependencies' `ENV`. A Makefile calling
+`ninja` then runs the ninja that `{{ninja}}` would. It runs in the build's own
+environment, with no activation and no install.
+
+A name the phase may not run is whatever `PATH` finds past the bin directory,
+as if no script were there. That covers a product outside the closure and the
+package's own product before `INSTALL` writes it. Spec fetches, SETUP pairs, and
+packages that build during resolution do not get the bin directory.
+
+A build that records where it found a tool records the bin directory. Hand such
+a build the path instead:
+
+```lua
+BUILD = [[./Configure PERL={{perl}} && make -j]]
+```
 
 ## Resolution rules
 
@@ -186,9 +286,9 @@ wrapper works on a machine that has never synced. The wrapper calls
 - Two packages providing the same product name is an error. There are no
   priority rules and no tie-breaks. Options exist so that a spec can decline to
   claim a generic name, as in the `provide_python3` example above.
-- A product's `platforms` only chooses its wrapper flavors. `envy product`
-  resolves it on any machine that installs the package. To offer a product on
-  some machines only, compute `PRODUCTS` from `envy.PLATFORM`.
+- A product's `platforms` only chooses which OSs get its product script.
+  `envy product` resolves it on any machine that installs the package. To offer
+  a product on some machines only, compute `PRODUCTS` from `envy.PLATFORM`.
 - User-managed products are raw values rather than paths, because there is no
   cache directory to resolve against.
 
@@ -205,6 +305,6 @@ See [Declaring Dependencies](../dependencies/declaring.md).
 
 ## See also
 
-- [Product Scripts](../environment/product-scripts.md) for how wrappers are written and pruned.
+- [Product Scripts](../environment/product-scripts.md) for how product scripts are written and pruned.
 - [`envy product`](../../reference/cli/product.md) for the CLI surface.
 - [Build Systems](../../guides/integrations/build-systems.md) for consuming products from CMake, Bazel, and others.

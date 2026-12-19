@@ -65,10 +65,10 @@ $ envy install
 The old version is still in the cache under its own entry, so a revert is
 instant. Nothing was overwritten, because the version is part of the identity.
 
-`install` rather than `sync` because a version bump changes no product names, and
-a wrapper resolves its package at call time. The existing `bin/cmake` runs 4.5.0
-without being rewritten. Reach for `sync` when the new version *adds* or renames
-a product, which is the case that needs a wrapper written or pruned.
+The bin directory does not change. A product script resolves its package at call
+time, so the existing `bin/cmake` runs 4.5.0 as it is. When a new version *adds*
+or renames a product, the same `envy install` writes or prunes its product
+script.
 
 If the spec keeps a fingerprint table, a version it has no hash for is rejected
 before anything downloads, and the error lists the versions it does know. That is
@@ -96,18 +96,19 @@ checksum pin in one step:
 $ envy use 0.2.1
 envy.lua: @envy version "0.2.0" -> "0.2.1"
 envy.lua: @envy sha256sums "a17e9c4f..." -> "3f9c2d1b..."
-run 'envy sync' to restamp the bootstrap scripts and .luarc.json for 0.2.1
+run 'envy install --sync-only' to restamp the bootstrap scripts and .luarc.json for 0.2.1
 
-$ envy sync
-Updated bootstrap script
+$ envy install --sync-only
 Updated .luarc.json types paths
+Updated bootstrap script
+Updated bootstrap script
 ```
 
-The `sync` is not optional bookkeeping. The bootstrap scripts and `.luarc.json`
+The restamp is not optional bookkeeping. The bootstrap scripts and `.luarc.json`
 are stamped from the running binary, so only the newly pinned envy can restamp
 them. Commit the manifest and the scripts together.
 
-That `sync` is also where the new version first runs: it reads the pin you just
+That restamp is also where the new version first runs: it reads the pin you just
 wrote, downloads 0.2.1 if the machine does not already have it, and
 [hands off to it](/concepts/reproducibility#re-exec-running-the-version-the-manifest-pins)
 before doing anything. Nobody on the team has to install envy to move to it.
@@ -116,16 +117,10 @@ One `@envy sha256sums` value covers every platform, because it pins the release'
 `SHA256SUMS` file and that file lists the macOS, Linux, and Windows archives. So
 `envy use` on a Mac produces a pin that verifies the Windows binary too.
 
-The bootstrap scripts are the part that is per platform. A plain `sync` restamps
-only the host's flavor, so use `--platform all` when both are committed:
-
-```shell-session
-$ envy sync --platform all
-Updated bootstrap script
-```
-
-Otherwise `bin/envy.bat` keeps pointing at the old version, and the first Windows
-developer to pull gets a different envy than everyone else.
+The bootstrap scripts are per platform. The restamp writes one for each OS that
+`@envy platforms` declares, whichever machine runs it. Under `"all"` that is
+`bin/envy` and `bin/envy.bat`, the two `Updated bootstrap script` lines above,
+so the first Windows developer to pull gets the same envy as everyone else.
 
 Downgrades are the same command. In a [superproject](./monorepos.md), run `use`
 once per manifest that carries its own version.
@@ -163,8 +158,8 @@ versions.
   `ENVY_IGNORE_DEPOT=1` catches a spec that only builds because someone published
   an artifact months ago.
 - **Bump spec revisions when behavior changes.** A cache entry is named by
-  identity plus options, not by spec contents, so editing a spec in place reuses
-  the existing package. `@r0` to `@r1` is how you say "this is different now".
+  identity, options, and dependencies, not by spec contents, so editing a spec in
+  place reuses the existing package. `@r0` to `@r1` is how you say "this is different now".
 - **Prefer `--pin-sums` everywhere.** It is one line and it makes a mirror
   untrusted infrastructure rather than trusted infrastructure.
 

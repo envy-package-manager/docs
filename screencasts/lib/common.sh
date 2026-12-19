@@ -14,7 +14,7 @@ TOOLS_DIR="$SCREENCASTS_DIR/.tools"
 
 # The envy release the demo projects pin, and the package-specs commit their
 # bundles pin. Both are real and public; bump them together when they move.
-ENVY_VERSION="0.8.0"
+ENVY_VERSION="0.9.0"
 SPECS_REPO="https://github.com/envy-package-manager/package-specs.git"
 SPECS_REF="ded36a39bbf13744f5a0e539f2f4741fecb61dd0"
 
@@ -61,15 +61,15 @@ demo_reset() {
   mkdir -p "$DEMO_HOME/work"
 }
 
-# Write a manifest, then deploy the bin/ wrappers into it, exactly as they would
-# be committed. `use` writes the version and sha256sums pins from the real
+# Write a manifest, then install it, which stamps the bin/ product scripts
+# exactly as they would be committed. `use` writes the version and sha256sums pins from the real
 # release, so the bootstrap script in the recording verifies a real checksum.
 demo_project() {
   local dir="$1"
   mkdir -p "$dir"
   cat > "$dir/envy.lua"
   quietly "$dir" use "$ENVY_VERSION" --pin-sums
-  quietly "$dir" sync --platform all
+  quietly "$dir" install
 }
 
 # Setup should be silent when it works and loud when it does not. Swallowing
@@ -103,8 +103,8 @@ demo_cold_cache() {
   mkdir -p "$DEMO_CACHE/packages"
 }
 
-# Ensure the hook exists for the demo home. Any envy command writes it.
+# Ensure the hook exists for the demo home. `envy shell` writes it.
 demo_hook() {
-  envy_run cache >/dev/null
+  quietly "$DEMO_HOME" shell zsh
   mkdir -p "$DEMO_CACHE/packages"
 }

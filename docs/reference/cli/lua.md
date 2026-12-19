@@ -31,9 +31,8 @@ Everything a spec can call that does not need a package behind it:
 | `envy.info`, `envy.warn`, `envy.error`, `envy.debug` | Logging at each level, on stderr. `print` is rerouted to `envy.info`. |
 | `envy.stdout` | Raw stdout, for scripts whose output is data. |
 | `envy.PLATFORM`, `envy.ARCH`, `envy.PLATFORM_ARCH`, `envy.EXE_EXT` | Host identification, as specs see it. |
-| `envy.template` | `{{placeholder}}` substitution, with a hard error on a missing value. |
 | `envy.extend`, `envy.loadenv`, `envy.abspath` | Table extension, and paths and modules resolved against the calling file. |
-| `envy.path.join`, `.basename`, `.dirname`, `.stem`, `.extension` | Path manipulation, plus `envy.copy`, `envy.move`, `envy.remove`, `envy.exists`, `envy.is_file`, and `envy.is_dir`. |
+| `envy.path.join`, `.trim`, `.basename`, `.dirname`, `.stem`, `.extension` | Path manipulation, plus `envy.copy`, `envy.move`, `envy.remove`, `envy.exists`, `envy.is_file`, and `envy.is_dir`. `trim` requires envy 0.9.0. |
 | `envy.run` | Run a shell script, one string or an array of lines, the way a phase verb does. Returns `{exit_code, stdout, stderr}`. Options include `capture`, `check`, `cwd`, `env`, `shell`, `quiet`. |
 | `envy.extract`, `envy.extract_all`, `envy.verify_hash` | The archive and hashing verbs. |
 | `ENVY_SHELL.BASH`, `.SH`, `.CMD`, `.POWERSHELL` | Shell constants for string verbs. |
@@ -46,6 +45,7 @@ rather than guessing:
 | Call | What you get |
 | --- | --- |
 | `envy.product`, `envy.package` | `not in phase context (missing pkg)`. Both authorize against a dependency edge, and a bare script has none. |
+| `{{name}}` in an `envy.run` script | `envy.run: '{{cmake}}' names a product, but no package's phase runs this`. A product placeholder needs a phase. `{{{{x}}}}` still prints the text `{{x}}`. |
 | `envy.commit_fetch` | `can only be called from FETCH phase with cache lock active`. |
 | `envy.loadenv_spec` | `can only be called within phase functions, not at global scope`. |
 | `envy.loadenv_bundle` | `manifest scope only; a spec reaches a bundle it declared with envy.loadenv_spec(identity, module)`. It resolves a `BUNDLES` alias, and a script has no `BUNDLES`. |
@@ -75,12 +75,12 @@ envy lua /tmp/probe.lua
 The fastest way to settle a cross-platform naming question, with no manifest and
 no package involved.
 
-### To debug a URL template before putting it in a spec
+### To debug a download URL before putting it in a spec
 
 ```lua title="/tmp/url.lua"
-local tmpl = "https://cdn.example/tool/{{version}}/tool-{{platform}}.tar.gz"
+local url = "https://cdn.example/tool/%s/tool-%s.tar.gz"
 for _, v in ipairs({ "1.2.0", "1.3.0" }) do
-  envy.info(envy.template(tmpl, { version = v, platform = envy.PLATFORM_ARCH }))
+  envy.info(url:format(v, envy.PLATFORM_ARCH))
 end
 ```
 
@@ -88,8 +88,8 @@ end
 envy lua /tmp/url.lua
 ```
 
-A missing placeholder value raises here, which is the same failure you would get
-during `FETCH`.
+The script prints the URL each version would fetch on this machine, with no
+download and no spec involved.
 
 ### To prototype a build command
 

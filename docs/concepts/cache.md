@@ -20,14 +20,15 @@ deleted, moved, or rebuilt without touching a single project.
 
 ```
 ~/Library/Caches/envy/
-├── activate/             # one small marker per project, bumped by install and sync
+├── activate/             # one small marker per project, bumped by install
+├── commands/             # scripts a PowerShell or custom-shell command runs
 ├── envy/
 │   ├── 0.1.9/
 │   ├── 0.1.10/
 │   │   ├── envy          # the binary itself
 │   │   └── envy.lua      # Lua type definitions, what .luarc.json points at
 │   └── latest            # a bare version string, no newline
-├── locks/                # per-entry lock files, empty between runs
+├── locks/                # per-entry lock files, plus one per manifest for install
 ├── packages/
 │   ├── envy.cmake@r0/
 │   │   └── darwin-arm64-blake3-49a9b2620de8c380/
@@ -48,13 +49,15 @@ deleted, moved, or rebuilt without touching a single project.
             └── pkg/      # the fetched spec or bundle
 ```
 
-Six things live there. envy's own binaries, one directory per version, so
+Seven things live there. envy's own binaries, one directory per version, so
 several projects can pin several versions. Fetched specs and bundles. Installed
 package trees. The shell hook files
 [`envy shell`](../reference/cli/shell.md) points your profile at. Lock files,
-which exist only while work is in flight. And, from envy 0.6.0, one tiny file
+which exist only while work is in flight. From envy 0.6.0, one tiny file
 per project under `activate/`, which envy rewrites after it installs something
 so activated shells know to [refresh](./environment/shell-hooks.md#how-it-activates).
+And, from envy 0.9.0, the script files a [project command](./environment/commands.md)
+runs under PowerShell or a custom shell, named by their content and written once.
 
 Two of those are worth a note:
 
@@ -65,8 +68,9 @@ Two of those are worth a note:
   `@envy version` ignores it entirely. See
   [what happens without a version pin](./reproducibility.md#what-happens-without-a-version-pin).
 - **`shell/`** holds one hook per shell, not one per envy version. Each file
-  carries its own version number internally, and any envy command rewrites a
-  hook that is older than the one it ships:
+  carries its own version number internally. A command that uses the user-wide
+  cache rewrites a hook that is older than the one it ships, and so does
+  `envy shell`:
 
   ```shell-session
   $ envy install
@@ -96,8 +100,13 @@ temp-and-rename and its content is a pure function of bytes that never change.
 ## Content addressing
 
 A package entry is named `<identity>/<platform>-<arch>-blake3-<hash>`, where the
-hash covers the identity, the serialized options, and any resolved
-[weak dependency](./dependencies/resolution.md) keys.
+hash covers the identity, the serialized options, and the hash of every package
+it depends on. From envy 0.9.0 that includes dependencies at any depth and
+whatever a [weak reference](./dependencies/resolution.md) resolved to, so two
+projects that pick different providers for one product get two entries for
+every package built against it. A [bundle](./dependencies/bundles.md) is not
+part of the hash, so bumping a bundle's `ref` moves no entry. Upgrading to 0.9.0
+installs every package into a new entry once.
 
 Two consequences fall out of that. Different option sets coexist rather than
 overwrite, so a project can hold two Pythons at once. And ten projects that pin
@@ -169,7 +178,7 @@ Both markers present at once is an error. envy never writes that state.
 `envy init` adds `.envy/` and `.envy-cache-*` to `.gitignore`, so a marker is
 yours alone and never travels in a commit.
 
-`envy cache --local` and `--shared` deploy envy into the tree the project is
+`envy cache --local` and `--shared` install envy into the tree the project is
 about to use, not the one still recorded, so switching a fresh clone to the
 shared cache costs no download when you already have that version.
 
@@ -188,14 +197,16 @@ The bootstrap scripts and the re-exec path try candidates in this order:
    the manifest has no `@envy sha256sums`
 
 A candidate that is not a regular, non-empty, executable file is skipped rather
-than run. If neither exists, envy is downloaded to a temp directory and exec'd
-from there.
+than run. If neither exists, envy is downloaded to a temp directory. From envy
+0.9.0, the download installs itself into the cache, the temp directory is
+deleted, and the cached copy runs. A download that cannot land, such as one for
+an unwritable cache, runs from the temp directory instead.
 
 Three properties are worth knowing:
 
-- **It is read-only.** The binary that ends up running still self-deploys into
-  the project's own tree, so a populated local cache stays runnable after being
-  tarred to a machine with no user-wide cache at all.
+- **It is read-only.** The binary that ends up running still installs itself
+  into the project's own tree, so a populated local cache stays runnable after
+  being tarred to a machine with no user-wide cache at all.
 - **A sums pin turns it off.** The lock-free fast path never re-hashes what it
   finds, and every other project on the machine writes to the user-wide tree, so
   a project that pins `@envy sha256sums` must not run bytes it never attested.
@@ -244,7 +255,8 @@ An absolute cache root is `ENVY_CACHE_ROOT`'s job, not a directive's.
 
 Highest first:
 
-1. `--cache-root <path>` or `ENVY_CACHE_ROOT`. Must be absolute.
+1. `--cache-root <path>` or `ENVY_CACHE_ROOT`. Must be absolute, with no `..`
+   component.
 2. A `.envy-cache-local` / `.envy-cache-shared` marker in the state directory.
 3. `@envy cache-mode`.
 4. `@envy cache-local` being present at all, which means local.
@@ -309,8 +321,18 @@ earlier `@envy version`, raise it.
 ## Guarantees
 
 - **Concurrent processes are safe.** Each entry is file-locked, so two
-  `envy sync` runs in two terminals cooperate rather than corrupt. Locks live in
-  `locks/` and are per entry, so unrelated packages still install in parallel.
+  `envy install` runs of different projects cooperate rather than corrupt. Locks
+  live in `locks/` and are per entry, so unrelated packages still install in
+  parallel.
+- **One install of a manifest runs at a time.** From envy 0.9.0, a second
+  `envy install` of the same project waits for the first, and says so:
+
+  ```text
+  install: waiting for another envy installing /Users/you/src/app/envy.lua
+  ```
+
+  A [command](./environment/commands.md) that installs before it runs waits the
+  same way.
 - **A partial install is never visible.** The `envy-complete` marker is written
   last, after `INSTALL` reports success. An interrupted run leaves an unmarked
   entry, which the next run redoes.
@@ -321,7 +343,7 @@ earlier `@envy version`, raise it.
 
 ## Windows specifics
 
-The cache works the same way, with three details that only exist there:
+The cache works the same way, with four details that only exist there:
 
 - **Long paths.** Cache trees nest deeply, and a content-addressed entry
   directory name is long. envy opts out of `MAX_PATH` at the cache root by
@@ -334,6 +356,12 @@ The cache works the same way, with three details that only exist there:
   the retries is usually an open handle in another process. From envy 0.7.4,
   envy also waits for each downloaded file to be released before it unpacks it.
   See [awaiting release](../reference/troubleshooting.md#windows).
+- **Symbolic links.** A package's symlinks stay symlinks on every platform. A
+  Windows account that may not create them fails the package, naming the link
+  and the fix: turn on Developer Mode (Settings > System > For developers) or
+  run envy from an elevated prompt. A cache on a volume without links, such as
+  FAT, exFAT, or some network shares, fails the same way, and the fix is to move
+  the cache root. See [Windows](../reference/troubleshooting.md#windows).
 - **Paths in output.** Everything envy prints or hands to a Lua phase uses the
   platform separator, so cache paths look like
   `C:\Users\you\AppData\Local\envy\packages\envy.cmake@r0\windows-x86_64-blake3-...\pkg`.

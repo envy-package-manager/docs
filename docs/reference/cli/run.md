@@ -6,8 +6,8 @@ title: envy run
 # `envy run`
 
 Run your own scripts and let them ask envy for what they need. This is the
-activation mode for projects that deploy no product wrapper scripts and rely on
-no `PATH` setup. Nothing is committed to the bin directory except the `envy`
+activation mode for projects that deploy no product scripts and rely on no
+`PATH` setup. Nothing is committed to the bin directory except the `envy`
 bootstrap script, and every entry point is `envy run <your thing>`.
 
 `run` gives the child process three things:
@@ -21,11 +21,12 @@ bootstrap script, and every entry point is `envy run <your thing>`.
 Your script does the resolving from there: `envy product cmake` for a path,
 `envy package <identity>` for a tree. Those calls install what they name, on
 demand. The tool chain is described in one place, the manifest, and reached one
-way. There are no generated wrappers to commit, no `PATH` ordering to reason
-about, and nothing left behind in your shell.
+way. There are no generated product scripts to commit, no `PATH` ordering to
+reason about, and nothing left behind in your shell.
 
-If a project does deploy wrappers, `run` makes those visible too, because they
-live in the same bin directory. That is a convenience rather than the purpose.
+If a project does deploy product scripts, `run` makes those visible too, because
+they live in the same bin directory. That is a convenience rather than the
+purpose.
 
 Everything after `run` belongs to your command, and your command's exit status
 becomes envy's. On POSIX envy `exec`s the child, so there is no extra process in
@@ -54,7 +55,7 @@ envy run [--activate] -- <script-path> [args...]
 
 ## Examples
 
-### To drive a project that deploys no wrappers
+### To drive a project that deploys no product scripts
 
 ```lua title="envy.lua"
 -- @envy bin "bin"
@@ -110,9 +111,9 @@ fails to find a manifest.
 envy run "$(envy product python3)" tools/codegen.py --out generated/
 ```
 
-Explicit, and it works with no wrappers deployed. If the project does deploy
-them, the shorter `envy run python3 tools/codegen.py` finds the wrapper on
-`PATH`.
+Explicit, and it works with no product scripts deployed. If the project does
+deploy them, the shorter `envy run python3 tools/codegen.py` finds the product
+script on `PATH`.
 
 ### To pass flags that would otherwise look like envy's
 
@@ -140,7 +141,7 @@ envy run --activate cargo build --release
 `--activate` applies every installed package's `ENV`, so cargo sees the
 `CARGO_HOME` and `RUSTUP_HOME` its spec declares. A plain `envy run` passes your
 environment through with only the bin directory added. Packages that are not
-installed are skipped with a warning, as `envy activate` does.
+installed are skipped, as `envy activate` does.
 
 ### To get an interactive shell with the project active
 
@@ -164,7 +165,7 @@ avoid swallowing failures.
 
 ## See also
 
-- [`envy run` (concepts)](/concepts/environment/envy-run) for how it compares to wrappers and hooks.
+- [`envy run` (concepts)](/concepts/environment/envy-run) for how it compares to product scripts and hooks.
 - [`envy product`](./product.md) for what your scripts call to resolve a tool.
 - [Product Scripts](/concepts/environment/product-scripts) for the alternative you are opting out of.
 - [Shell Integration](/getting-started/shell-integration) for the other alternative.

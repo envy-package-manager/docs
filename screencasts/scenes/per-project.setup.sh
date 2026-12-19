@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Two projects on one machine that need two different pythons, and a machine
-# python that is neither. Both projects are already synced: the scene is about
+# python that is neither. Both projects are already installed: the scene is about
 # switching between them, not about installing them.
 source "$(dirname "$0")/../lib/common.sh"
 
@@ -12,6 +12,7 @@ make_service() {
 -- @envy version "$ENVY_VERSION"
 -- @envy schema "1"
 -- @envy bin "bin"
+-- @envy platforms "all"
 -- @envy deploy "true"
 -- @envy root "true"
 

@@ -16,12 +16,12 @@ definitions and writes the configuration that points the server at them.
 manifest:
 
 ```shell-session
-$ envy init . bin
+$ envy init . bin --platform all
 Created bin/envy
-Created ./envy.lua
+Created bin/envy.bat
 Created ./.luarc.json
 Updated ./.gitignore
-
+Created ./envy.lua
 Initialized envy project.
 ```
 
@@ -30,10 +30,10 @@ Initialized envy project.
   "$schema": "https://raw.githubusercontent.com/LuaLS/vscode-lua/master/setting/schema.json",
   "runtime.version": "Lua 5.4",
   "workspace.library": [
-    ".envy/cache/envy/0.3.0",
-    "~/Library/Caches/envy/envy/0.3.0",
-    "~/.cache/envy/envy/0.3.0",
-    "${env:USERPROFILE}/AppData/Local/envy/envy/0.3.0"
+    ".envy/cache/envy/0.9.0",
+    "~/Library/Caches/envy/envy/0.9.0",
+    "~/.cache/envy/envy/0.9.0",
+    "${env:LOCALAPPDATA}/envy/envy/0.9.0"
   ],
   "diagnostics.globals": [
     "envy", "IDENTITY", "PACKAGES", "DEPENDENCIES", "PRODUCTS",
@@ -46,7 +46,7 @@ Initialized envy project.
 
 Four library paths: the [project-local cache tree](/concepts/cache#where-the-root-lives)
 first, then one per platform's default cache location, with
-`${env:USERPROFILE}/AppData/Local/envy` covering Windows. It is a union rather
+`${env:LOCALAPPDATA}/envy` covering Windows. It is a union rather
 than a choice, because `.luarc.json` is committed while the cache root is
 per-user state: the same manifest is local for whoever ran `envy cache --local`
 and shared for everyone else. Only one path exists on any given machine and the
@@ -68,13 +68,16 @@ the project pins.
 ## Keeping it current
 
 The library paths name an exact envy version, so they go stale when the project
-moves. [`sync`](../../reference/cli/sync.md) and
-[`deploy`](../../reference/cli/deploy.md) fix them:
+moves. [`envy install`](../../reference/cli/install.md) rewrites them whenever it
+writes the bin directory, and `envy install --sync-only` rewrites them without
+installing packages:
 
 ```shell-session
-$ envy use 0.3.0
-$ envy sync
+$ envy use 0.9.0
+$ envy install --sync-only
 Updated .luarc.json types paths
+Updated bootstrap script
+Updated bootstrap script
 ```
 
 The rewrite removes any `workspace.library` entry that ends in `envy/<semver>`
@@ -85,10 +88,10 @@ own settings and library paths survive:
 {
   "workspace.library": [
     "/my/other/lua/lib",
-    ".envy/cache/envy/0.3.0",
-    "~/Library/Caches/envy/envy/0.3.0",
-    "~/.cache/envy/envy/0.3.0",
-    "${env:USERPROFILE}/AppData/Local/envy/envy/0.3.0"
+    ".envy/cache/envy/0.9.0",
+    "~/Library/Caches/envy/envy/0.9.0",
+    "~/.cache/envy/envy/0.9.0",
+    "${env:LOCALAPPDATA}/envy/envy/0.9.0"
   ],
   "custom.setting": "preserved"
 }
@@ -96,21 +99,22 @@ own settings and library paths survive:
 
 Two opt-outs, both by omission:
 
-- Delete `.luarc.json` and envy stops creating or touching it. `sync` and
-  `deploy` only update a file that already exists.
+- Delete `.luarc.json` and envy stops touching it. `envy install` only updates a
+  file that already exists.
 - Remove the `workspace.library` key and the rewrite skips the file entirely.
 
 `init` will not overwrite an existing `.luarc.json` either. It prints the paths
 instead:
 
 ```shell-session
-$ envy init . bin
+$ envy init . bin --platform posix
+Created bin/envy
 .luarc.json already exists at ./.luarc.json
 To enable envy autocompletion, add the following to workspace.library:
-  ".envy/cache/envy/0.3.0"
-  "~/Library/Caches/envy/envy/0.3.0"
-  "~/.cache/envy/envy/0.3.0"
-  "${env:USERPROFILE}/AppData/Local/envy/envy/0.3.0"
+  ".envy/cache/envy/0.9.0"
+  "~/Library/Caches/envy/envy/0.9.0"
+  "~/.cache/envy/envy/0.9.0"
+  "${env:LOCALAPPDATA}/envy/envy/0.9.0"
 ```
 
 It prints the same four paths it would have written, so pasting them in gets you
@@ -127,7 +131,7 @@ the same result.
 | `IDENTITY`, `DEPENDENCIES`, `PRODUCTS`, `PLATFORMS` | specs |
 | `FETCH`, `STAGE`, `BUILD`, `INSTALL`, `SETUP` | specs, the [phase verbs](/concepts/specs/lifecycle) |
 | `OPTIONS`, `USER_MANAGED`, `EXPORTABLE`, `VENDOR`, `DISPLAY`, `ENV` | specs |
-| `PACKAGES`, `DEFAULT_SHELL`, `PACKAGE_DEPOTS`, `VENDOR_ROOT` | manifests |
+| `PACKAGES`, `DEFAULT_SHELL`, `PACKAGE_DEPOTS`, `VENDOR_ROOT`, `COMMANDS` | manifests |
 | `ENVY_BUNDLE` | a module loaded out of a bundle, from envy 0.4.7. See [`ENVY_BUNDLE`](/reference/lua-api#envy_bundle). |
 | `ENVY_SHELL` | both, the shell constants |
 

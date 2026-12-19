@@ -17,9 +17,9 @@ different release instead, and [`envy use`](./use.md) retargets afterwards.
 ## Usage
 
 ```
-envy init <project-dir> <bin-dir> [--envy-version=<x.y.z>] [--mirror=<url>]
-          [--pin-sums] [--deploy=true|false] [--root=true|false]
-          [--platform=posix|windows|all]
+envy init <project-dir> <bin-dir> --platform=posix|windows|all
+          [--envy-version=<x.y.z>] [--mirror=<url>] [--pin-sums]
+          [--deploy=true|false] [--root=true|false]
 ```
 
 ## Arguments and flags
@@ -28,37 +28,73 @@ envy init <project-dir> <bin-dir> [--envy-version=<x.y.z>] [--mirror=<url>]
 | --- | --- |
 | `project-dir` | Where `envy.lua` and `.luarc.json` go. Created if missing. Required. |
 | `bin-dir` | Where the bootstrap scripts go. Recorded as `@envy bin`, relative to the manifest. Created if missing. Required. A relative value resolves against `project-dir`, not your working directory, so `envy init proj bin` writes `proj/bin` from anywhere. |
+| `--platform posix\|windows\|all` | The OSs the project serves, stamped as `@envy platforms`. `posix` covers macOS and Linux. Decides which bootstrap scripts `init` writes, and which scripts every later `install` keeps in the bin directory. Required, with no default. Requires envy 0.9.0. |
 | `--envy-version <x.y.z>` | Initialize the project at this release instead of the running binary's. See [below](#initializing-at-another-version). |
 | `--mirror <url>` | Stamp `@envy mirror`, an `https://` or `s3://` prefix to download envy releases from instead of GitHub. Validated before anything is written. Also where `--envy-version` downloads from, since the flag's value is the mirror the project is about to get. |
 | `--pin-sums` | Fetch the release's `SHA256SUMS`, hash it, and stamp `@envy sha256sums`, so bootstrap verifies every envy binary it downloads. Runs after the `--envy-version` handoff, so the pin describes the version actually stamped. |
 | `--deploy true\|false` | Stamp `@envy deploy`. `true` enables [product script](/concepts/environment/product-scripts) deployment. Defaults to `true`, so a bare `init` stamps `@envy deploy "true"`. Pass `false` for a project that reaches its tools some other way. |
-| `--root true\|false` | Stamp `@envy root`. Defaults to `true`. Use `false` for a component manifest inside a larger tree. |
-| `--platform posix\|windows\|all` | Which bootstrap flavors to write. Defaults to the current OS. |
+| `--root true\|false` | Stamp `@envy root`. Defaults to `true`. Use `false` for a subproject manifest inside a larger tree. |
 
 ## What it writes
 
 | Path | Purpose | Commit |
 | --- | --- | --- |
 | `<project-dir>/envy.lua` | Manifest, header stamped from the flags above. | yes |
-| `<bin-dir>/envy` | POSIX bootstrap script. | yes |
-| `<bin-dir>/envy.bat` | Windows bootstrap script. | yes |
-| `<project-dir>/.luarc.json` | Points lua-language-server at envy's type definitions for spec authoring. | yes |
+| `<bin-dir>/envy` | POSIX bootstrap script, for `posix` and `all`. | yes |
+| `<bin-dir>/envy.bat` | Windows bootstrap script, for `windows` and `all`. | yes |
+| `<project-dir>/.luarc.json` | Points lua-language-server at envy's type definitions for spec authoring. Written only if absent. | yes |
 | `<project-dir>/.gitignore` | Gets `.envy/` and `.envy-cache-*` appended, so a [cache mode marker](/concepts/cache#picking-the-other-one) and a default local cache tree stay out of commits. Created if absent. | yes |
+
+A run prints what it created and the next step:
+
+```shell-session
+$ envy init . bin --platform all
+Created bin/envy
+Created bin/envy.bat
+Created ./.luarc.json
+Created ./envy.lua
+Initialized envy project.
+Next steps:
+  1. Edit ./envy.lua to add packages
+  2. Run bin/envy install
+```
+
+The manifest it writes starts with the header and an empty package list:
+
+```lua title="envy.lua"
+-- envy.lua - Project manifest
+-- @envy schema "1"
+-- @envy version "0.9.0"
+-- @envy bin "bin"
+-- @envy platforms "all"
+-- @envy deploy "true"
+-- @envy root "true"
+
+PACKAGES = {
+}
+```
 
 Both `@envy deploy` and `@envy root` are always stamped, because both default
 to `true`. A hand-written manifest that omits them behaves differently: an absent
 `deploy` means deployment is off, and an absent `root` is treated as a root.
 
-Nothing you already have is overwritten. An existing `envy.lua` is left alone
-with a note, and an existing `.luarc.json` is left alone with the library paths
-to add printed for you. The bootstrap scripts are always rewritten, which makes
-re-running `init` a safe way to add a script flavor. `--pin-sums` runs its
+`init` runs once per project. A directory that already holds `envy.lua` is an
+error, and the message names the commands that change an existing project:
+
+```text
+error: init: ./envy.lua already exists; restamp with 'envy install --sync-only', retarget with 'envy use'
+```
+
+To serve another OS later, edit `@envy platforms` and run
+[`envy install --sync-only`](./install.md). An existing `.luarc.json` is left
+alone, and `init` prints the library paths to add to it. `--pin-sums` runs its
 download before anything is created, so a typo or an unpublished version fails
-with an untouched directory.
+with an untouched directory. `envy.lua` is written last, so a failed `init` can
+run again.
 
 A bin directory outside the project is a warning rather than a refusal, because
-[`deploy`](./deploy.md#bin-directory-placement) owns that verdict and only
-refuses when the upward walk lands on a *different* `envy.lua`:
+[`install`](./install.md) owns that verdict and only refuses when the upward
+walk lands on a *different* `envy.lua`:
 
 ```text
 warning: init: bin directory outside-bin is outside the project proj; scripts written there resolve whichever project encloses them, not this one. A nested tree that means to defer to its parent says so with '--root false'.
@@ -83,12 +119,12 @@ and the extracted type definitions all come from it rather than from whichever
 envy happened to be on `PATH`:
 
 ```bash
-/tmp/envy init . ./bin --envy-version 0.2.0 --pin-sums
+/tmp/envy init . ./bin --platform all --envy-version 0.9.0 --pin-sums
 ```
 
-The release is downloaded to a temp directory if the cache lacks it. The flag is
-handled by the parent and stripped from the child's arguments, so the child
-stamps its own version, which is the requested one. That also keeps the flag
+The release is downloaded if the cache lacks it. The flag is handled by the
+parent and stripped from the child's arguments, so the child stamps its own
+version, which is the requested one. That also keeps the flag
 usable with releases that predate it, which would reject it as an unknown
 option.
 
@@ -100,21 +136,29 @@ and stamps itself instead.
 ### To start a new project with the standard layout
 
 ```bash
-/tmp/envy init . ./bin
+/tmp/envy init . ./bin --platform all
 ```
 
 ```powershell
-C:\Temp\envy.exe init . .\bin
-# then: bin\envy.bat sync
+C:\Temp\envy.exe init . .\bin --platform all
+# then: bin\envy.bat install
 ```
 
-Then edit `envy.lua`, add packages, and run `envy sync`. The throwaway
-binary in `/tmp` is never needed again.
+Then edit `envy.lua`, add packages, and run `envy install`. The throwaway binary
+is never needed again.
+
+### To start a project that only runs on macOS and Linux
+
+```bash
+/tmp/envy init . ./bin --platform posix
+```
+
+This writes `bin/envy` alone, and later installs write no Windows scripts.
 
 ### To make bootstrap downloads verified
 
 ```bash
-/tmp/envy init . ./bin --pin-sums
+/tmp/envy init . ./bin --platform all --pin-sums
 ```
 
 This stamps `@envy sha256sums`, so every machine that bootstraps the project
@@ -124,7 +168,7 @@ Recommended for anything shared.
 ### To bootstrap from a private mirror
 
 ```bash
-/tmp/envy init . ./tools --mirror s3://acme-envy-mirror --pin-sums
+/tmp/envy init . ./tools --platform all --mirror s3://acme-envy-mirror --pin-sums
 ```
 
 For networks that cannot reach GitHub releases. Populate the mirror with
@@ -132,41 +176,15 @@ For networks that cannot reach GitHub releases. Populate the mirror with
 The bootstrap scripts carry no project config and read the directive back out at
 run time.
 
-### To turn on wrapper scripts from the start
+### To add a subproject manifest inside an existing project
 
 ```bash
-/tmp/envy init . ./bin --deploy=true --pin-sums
-```
-
-With `@envy deploy "true"`, `sync` writes a `bin/<tool>` per product, so
-`./bin/cmake` works with no `PATH` setup.
-
-### To set up a cross-platform repo
-
-```bash
-/tmp/envy init . ./bin --platform all --deploy=true
-```
-
-This writes both `bin/envy` and `bin/envy.bat`. Commit both, and Windows and
-POSIX developers clone the same repo.
-
-### To add a component manifest inside an existing project
-
-```bash
-envy init libs/firmware bin --root=false --deploy=true
+envy init libs/firmware bin --platform all --root=false
 ```
 
 `@envy root "false"` marks it as a subproject.
 [Discovery](/concepts/projects#manifest-discovery) walks past it to the real
-root by default, and `envy sync --subproject` targets it directly.
-
-### To add the Windows bootstrap script to a project that lacks it
-
-```bash
-envy init . ./bin --platform windows
-```
-
-The manifest is left as-is, and only `bin/envy.bat` appears.
+root by default, and `envy install --subproject` targets it directly.
 
 ## See also
 

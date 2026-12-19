@@ -29,15 +29,11 @@ BUNDLES = {
       },
 
       fetch = function(tmp_dir)
-        envy.run(envy.template([[
-          {{jf}} config add ci --url={{url}} --access-token=$JF_TOKEN --interactive=false
-          {{jf}} rt download --flat --fail-no-op '{{repo}}/' '{{dest}}'
-        ]], {
-          jf = envy.product("jf"),  -- provided by tools.jfrog-cli
-          url = "https://acme.jfrog.io/artifactory",
-          repo = "envy-specs/corp.specs@r1",
-          dest = tmp_dir .. "/",
-        }))
+        -- {{jf}} is the jf product of tools.jfrog-cli
+        envy.run("{{jf}} config add ci --url=https://acme.jfrog.io/artifactory" ..
+                 " --access-token=$JF_TOKEN --interactive=false")
+        envy.run("{{jf}} rt download --flat --fail-no-op 'envy-specs/corp.specs@r1/' '" ..
+                 tmp_dir .. "/'")
 
         envy.commit_fetch({ "envy-bundle.lua", "specs" })
       end,
@@ -50,12 +46,12 @@ PACKAGES = {
 }
 ```
 
-  The fetch dependency declares `product = "jf"`, so the fetch function resolves
-  the tool with `envy.product("jf")` and gets an absolute path into the cache.
-  Nothing assumes a `jf` on `PATH`, and nothing hardcodes a cache path. Wrapping
-  the command in `envy.template` keeps the two `jf` invocations and the three
-  varying values in one place. `envy.package(identity)` is available the same way
-  when you need the dependency's whole directory rather than one product.
+  The fetch dependency declares `product = "jf"`, so the fetch function can name
+  the tool as `{{jf}}`. envy replaces it with the tool's absolute cache path
+  before the shell runs (requires envy 0.9.0). Nothing assumes a `jf` on
+  `PATH`, and nothing hardcodes a cache path. `envy.product("jf")` returns the
+  same path to Lua, and `envy.package(identity)` returns the dependency's whole
+  directory.
 
   `fetch` writes into `tmp_dir` and calls `envy.commit_fetch`, which verifies any
   hashes and moves the files into the durable fetch directory. A bundle commits
@@ -84,7 +80,7 @@ fetching, not to the spec whose file holds the closure:
 - `options` are the entry's own. `{ spec = "corp.sdk@r1", options = { region =
   "eu" }, source = { fetch = ... } }` hands the function `{ region = "eu" }`
   whatever the declaring spec was built with.
-- `envy.product` and `envy.package` resolve the entry's own
+- `{{name}}`, `envy.product` and `envy.package` resolve against the entry's own
   `source.dependencies`, so a tool the entry declares is reachable and one the
   declaring spec declares is not.
 - Each option set gets its own spec cache entry. A closure has no fingerprint to
@@ -107,20 +103,16 @@ DEPENDENCIES = {
 }
 
 FETCH = function(tmp_dir, opts)
-  envy.run(envy.template([[
-    {{jf}} rt download --flat --fail-no-op 'toolchains/{{version}}.tar.zst' '{{dest}}'
-  ]], {
-    jf = envy.product("jf"),  -- provided by tools.jfrog-cli
-    version = opts.version,
-    dest = envy.path.join(tmp_dir, "toolchain.tar.zst"),
-  }))
+  local dest = envy.path.join(tmp_dir, "toolchain.tar.zst")
+  envy.run("{{jf}} rt download --flat --fail-no-op 'toolchains/" .. opts.version ..
+           ".tar.zst' '" .. dest .. "'")
 
   envy.commit_fetch({ filename = "toolchain.tar.zst", sha256 = hashes[opts.version] })
 end
 ```
 
-  `needed_by = "fetch"` is what legalizes the call in `FETCH`. The default,
-  `build`, produces `envy.product: product 'jf' needed_by 'build' but accessed
+  `needed_by = "fetch"` is what legalizes `{{jf}}` in `FETCH`. The default,
+  `build`, produces `envy.run: product 'jf' needed_by 'build' but accessed
   during 'fetch'`. A fetch dependency needs no `needed_by`, because it is already
   gated on the earliest phase there is.
 
@@ -129,9 +121,9 @@ end
 The bootstrapped tool is an executable in a cache directory, so nothing about the
 mechanism changes. Two things about the fetch function do:
 
-- Resolve the tool with `envy.product`, then build the command line with
-  `envy.path.join`. The resolved path contains backslashes, and a hand-built
-  `"/"` path will not survive being handed to `cmd`.
+- Name the tool as `{{jf}}` rather than building its path by hand. envy inserts
+  the native path, backslashes included, and a hand-built `"/"` path will not
+  survive being handed to `cmd`. Build any other path with `envy.path.join`.
 - A script string inside the fetch function runs under the platform default, so
   PowerShell on Windows. A one-line CLI invocation is usually identical in both
   dialects, but redirection and quoting are not. Prefer passing the command to
@@ -173,7 +165,7 @@ mechanism changes. Two things about the fetch function do:
   [`PACKAGE_DEPOTS`](/concepts/depots) and
   [`DEFAULT_SHELL`](/concepts/shells) closures, which run in the same window.
 - **Products work inside the fetch function.** `source.dependencies` entries are
-  wired with `needed_by = spec_fetch` before it runs, so
+  wired with `needed_by = spec_fetch` before it runs, so `{{jf}}`,
   `envy.product("jf")` and `envy.package(identity)` resolve there.
 - **Chains work.** A fetch dependency's own spec can have fetch dependencies, and
   bootstrap chains resolve bottom-up.

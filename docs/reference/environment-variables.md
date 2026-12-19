@@ -12,9 +12,9 @@ of these.
 
 | Variable | Effect |
 | --- | --- |
-| `ENVY_CACHE_ROOT` | Cache root. Same as `--cache-root`, and the highest-priority tier. Read by the binary and by the committed bootstrap scripts. |
-| `ENVY_MIRROR` | Where to download envy releases from. Overrides the `@envy mirror` directive. `https://` and `s3://` both work. |
-| `ENVY_IGNORE_DEPOT` | Set to skip [depot](/concepts/depots) lookups and build from source. Same as `--ignore-depot`, honored by `sync`, `install`, `package`, and `export`. |
+| `ENVY_CACHE_ROOT` | Cache root. Same as `--cache-root`, and the highest-priority tier. Must be absolute, with no `..` component. Read by the binary and by the committed bootstrap scripts. |
+| `ENVY_MIRROR` | Where to download envy releases from. Overrides the `@envy mirror` directive. `https://` and `s3://` both work. An empty value counts as unset, and trailing slashes are dropped. |
+| `ENVY_IGNORE_DEPOT` | Set to skip [depot](/concepts/depots) lookups and build from source. Same as `--ignore-depot`, honored by `install`, `package`, `export`, and a [command](/concepts/environment/commands)'s install pass. |
 | `ENVY_NO_REEXEC` | Set to stop envy from [re-executing](/concepts/reproducibility#re-exec-running-the-version-the-manifest-pins) into the version the manifest pins. Debugging only. |
 | `ENVY_FETCH_BUDGET_MS` | How long envy keeps retrying one transient download, measured from its first failure. Default 90000, clamped to 0 through 3600000. Requires envy 0.4.6. See [retries](#download-retries). |
 | `ENVY_FETCH_ATTEMPTS` | Ceiling on attempts for one download, counting the first try. Default 10 from envy 0.4.6, 3 before that. Clamped to 1 through 100. The budget is normally what stops a retry loop. |
@@ -29,9 +29,9 @@ that cannot afford real backoff.
 
 | Variable | Set by | Value |
 | --- | --- | --- |
-| `ENVY_PROJECT_ROOT` | [`envy run`](./cli/run.md), [`envy activate`](./cli/activate.md) (and so the [shell hook](/concepts/environment/shell-hooks)), and each deployed [product script](/concepts/environment/product-scripts) | The governing manifest's directory. |
-| `PATH` | `envy run`, `envy activate`, and each deployed product script | The project's bin directory, prepended. |
-| A package's [`ENV`](/concepts/environment/package-env) | `envy activate`, `envy run --activate`, and each deployed product script | Whatever installed packages declare. Requires envy 0.6.0, and 0.8.0 for product scripts. |
+| `ENVY_PROJECT_ROOT` | [`envy run`](./cli/run.md), [`envy activate`](./cli/activate.md) (and so the [shell hook](/concepts/environment/shell-hooks)), and each [product script](/concepts/environment/product-scripts) and [command](/concepts/environment/commands) | The governing manifest's directory. |
+| `PATH` | `envy run`, `envy activate`, and each product script and command | The project's bin directory, prepended. |
+| A package's [`ENV`](/concepts/environment/package-env) | `envy activate`, `envy run --activate`, and each product script and command | Whatever installed packages declare. Requires envy 0.6.0, and 0.8.0 for product scripts. |
 
 `envy run` sets them for the child process only. Activation sets them in your
 interactive shell, and deactivation restores what was there before. A product
@@ -40,8 +40,23 @@ tool that shells out to a sibling product finds it.
 
 A phase's `envy.run` and string verbs start from the environment as it was
 before any activation, add the `ENV` of the packages the phase depends on, then
-apply `opts.env`. See
-[Package Environment](/concepts/environment/package-env#in-builds).
+apply `opts.env`. From envy 0.9.0, under `@envy deploy`, a build phase also gets
+the bin directory on `PATH` behind that `ENV`, so a build script finds products
+by bare name. See [Package Environment](/concepts/environment/package-env).
+
+### Set for the processes envy starts
+
+envy passes these to the tools it runs so that a nested envy knows where it is.
+Do not set them. Requires envy 0.9.0.
+
+| Variable | Set by | Meaning |
+| --- | --- | --- |
+| `ENVY_PHASE` | A build phase, under `@envy deploy` | The package and phase a build is running. A product script called from the build runs what `{{name}}` would there, with no activation and no install. |
+| `ENVY_RUN_INSTALLED` | A [command](/concepts/environment/commands) whose `install` ran | What that install pass covered, and a digest of the manifests and the cache root. A nested command skips the same pass while the digest holds. |
+| `ENVY_RUN_COMMANDS` | A command | The commands running above. A command that calls its own name runs the product of that name. |
+| `ENVY_INSTALLING` | `envy install` | The manifests whose install is in progress above a process. A command a `SETUP` pair runs installs its own closure instead of waiting on that install. |
+| `ENVY_SHIM`, `ENVY_SHIM_CMDLINE`, `ENVY_SHIM_CWD` | A Windows product script | The `.exe` hands envy its own path, command line, and directory. envy removes them before the tool runs. |
+| `ENVY_COMMAND_ARGS0`, `ENVY_COMMAND_ARGS1`, ... | A PowerShell command | The command's arguments. A caller that already sets one makes the command fail, naming the variable. |
 
 ## Activation state
 
@@ -56,7 +71,7 @@ Do not set these yourself.
 | `ENVY_ACTIVATE_ROOT` | The activated project's directory. |
 | `ENVY_ACTIVATE_KEY` | The hook's spelling of that directory. Set only by the hook. |
 | `ENVY_ACTIVATE_EXE` | The envy binary that activated. The hook deactivates with it. |
-| `ENVY_ACTIVATE_GENFILE`, `ENVY_ACTIVATE_GEN` | The file envy touches when `envy install` or `envy sync` finishes or any command installs a package, and its contents at activation. A mismatch at the next prompt makes the hook refresh. |
+| `ENVY_ACTIVATE_GENFILE`, `ENVY_ACTIVATE_GEN` | The file envy touches when `envy install` finishes or any command installs a package, and its contents at activation. A mismatch at the next prompt makes the hook refresh. |
 | `ENVY_ACTIVATE_PKGS` | Which packages' `ENV` the activation applied. A product script reads it to add only what its tool is missing. Requires envy 0.8.0. |
 | `ENVY_ACTIVATE_SCHEMA` | The state format. An envy that cannot read it says to restart your shell. |
 
@@ -92,7 +107,8 @@ The variables are the same. Three details differ:
 
 Highest to lowest:
 
-1. `--cache-root` or `ENVY_CACHE_ROOT`. Must be absolute.
+1. `--cache-root` or `ENVY_CACHE_ROOT`. Must be absolute, with no `..`
+   component.
 2. A `.envy-cache-local` or `.envy-cache-shared` marker written by
    [`envy cache --local/--shared`](/reference/cli/cache).
 3. `@envy cache-mode` in the manifest.
@@ -104,7 +120,12 @@ Highest to lowest:
 | --- | --- |
 | macOS | `$HOME/Library/Caches/envy` |
 | Linux | `$XDG_CACHE_HOME/envy`, or `$HOME/.cache/envy` |
-| Windows | `%LOCALAPPDATA%\envy`, or `%USERPROFILE%\AppData\Local\envy` |
+| Windows | `%LOCALAPPDATA%\envy` |
+
+An empty or relative `HOME`, `XDG_CACHE_HOME`, or `LOCALAPPDATA` counts as
+unset, since a relative root would move with the working directory. Windows
+reads `LOCALAPPDATA` alone. With no usable default and no override, a command
+that needs a cache fails with `cannot determine cache root`.
 
 Every tier resolves to an absolute path. A relative manifest directive anchors to
 the manifest, not to your current directory, so one manifest always names one
@@ -112,9 +133,12 @@ cache tree.
 
 ## Mirror precedence
 
-1. `ENVY_MIRROR`
+1. `ENVY_MIRROR`, unless it is empty
 2. `@envy mirror` in the manifest
 3. GitHub releases
+
+Trailing slashes are dropped from either, because an `s3://` key with a doubled
+slash is a different object.
 
 ## Download retries
 
@@ -187,7 +211,7 @@ flag.
 
 | Variable | Where it matters |
 | --- | --- |
-| `HOME`, `XDG_CACHE_HOME`, `LOCALAPPDATA`, `USERPROFILE` | Default cache root, and the `~` in `.luarc.json` paths. |
+| `HOME`, `XDG_CACHE_HOME`, `LOCALAPPDATA` | Default cache root, and the `~` in `.luarc.json` paths. |
 | `TERM` | Whether output gets a live TUI or plain lines. |
 | `LANG`, `LC_ALL`, `LC_CTYPE` | Whether the shell hook uses UTF-8 glyphs or ASCII fallbacks. |
 | `AWS_*` | `s3://` sources, mirrors, and depots. See [S3](#s3). |

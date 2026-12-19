@@ -229,17 +229,20 @@ $ envy -q package cmake
 
 So the depot needs `envy.cmake@r0-darwin-arm64-blake3-49a9b2620de8c380.tar.zst`.
 Grep the index for that name. A different hash means the options, the spec
-revision, or a weak dependency changed since the export.
+revision, or a dependency changed since the export. A package's hash folds in
+the hash of every dependency, at any depth.
 
 **Read the trace.** Every lookup is recorded:
 
 ```shell-session
-$ envy --trace=file:trace.jsonl sync
+$ envy --trace=file:trace.jsonl install
 $ grep depot_check trace.jsonl
 {"seq":12,"ts":"...","tid":1,"event":"depot_check","spec":"local.demo@r1","sha":"4b80ccd91d719bdb","result":"miss"}
 ```
 
-`result` is `hit`, `miss`, or `sha_mismatch`.
+`result` is `hit`, `miss`, `sha_mismatch`, or `import_failed`. The last means
+the archive downloaded but would not extract, such as a truncated upload, and
+requires envy 0.9.0.
 
 **Expect silence on a miss.** A miss just builds:
 
@@ -249,7 +252,8 @@ $ ENVY_CACHE_ROOT=/tmp/c3 envy install
 ```
 
 **Expect a warning on a broken depot.** An unreachable index, a failed download,
-or a hash mismatch all warn and fall back:
+a hash mismatch, or a corrupt archive all warn and fall back to a source build.
+Nothing from a failed import reaches the cache:
 
 ```shell-session
 $ envy install

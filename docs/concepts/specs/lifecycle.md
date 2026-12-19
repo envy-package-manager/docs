@@ -24,8 +24,8 @@ misses are downloads rather than builds.
 | Phase | What it does |
 | --- | --- |
 | **spec fetch** | Acquire the spec from disk, a URL, git, or a [bundle](../dependencies/bundles.md), then execute it and validate its globals. `OPTIONS` runs here, so a bad option fails before anything is downloaded, and [`DISPLAY`](../../reference/spec-globals.md#display) is resolved right after it, so every later row can carry it. |
-| **check** | Hash the package identity: `identity`, serialized `options`, and any resolved [weak](../dependencies/resolution.md) dependency keys, as blake3. The hash names the cache entry. A completed entry ends the run for this package. |
-| **import** | Ask the depot for a prebuilt artifact matching that hash. A hit is downloaded, verified against its sha256, and unpacked. No fetch, no build. |
+| **check** | Hash the package identity: `identity`, serialized `options`, and the hash of every [dependency](../dependencies/index.md), as blake3. The hash names the cache entry. A completed entry ends the run for this package. On a miss, envy checks the `{{name}}` placeholders in the spec's string verbs before anything downloads. |
+| **import** | Ask the depot for a prebuilt artifact matching that hash. A hit is downloaded, verified against its sha256, and unpacked into place whole or not at all. No fetch, no build. A corrupt or truncated download falls back to the source build. |
 | **FETCH** | [Get the bytes.](./fetch.md) |
 | **STAGE** | [Arrange a working tree.](./stage.md) |
 | **BUILD** | [Transform it.](./build.md) |
@@ -70,6 +70,11 @@ STAGE = { strip = 1 }
 INSTALL = function(install_dir, stage_dir) envy.copy(stage_dir .. "bin/tool", install_dir) end
 ```
 
+From envy 0.9.0, a spec with no `INSTALL` keeps files already in `pkg/` only
+when this run could have written them there: extraction straight into `pkg/`,
+or a `BUILD`, which is handed `install_dir`. Anything else in `pkg/`, such as
+files a `FETCH` function wrote, gives way to the staged tree.
+
 ### Where scripts run
 
 A string verb, or a string returned from a function verb, is a shell script.
@@ -82,6 +87,10 @@ Each verb starts it in a specific directory:
 | `INSTALL` | `work/stage/` |
 | `SETUP` `CHECK` and `INSTALL` | the project root, because they act on host state |
 
+Scripts name products as `{{name}}`. When the project stamps product scripts,
+`FETCH` through `INSTALL` also find them by bare name on `PATH`. SETUP pairs do
+not. See [Naming products in scripts](./products.md#naming-products-in-scripts).
+
 ## Parallelism and ordering
 
 Packages run concurrently, each on its own thread. Only a declared dependency
@@ -91,7 +100,7 @@ fetch", which is how a spec that needs a download tool gets one. See
 [`needed_by`](../projects#package-entries).
 
 Concurrent envy processes are also safe. Cache entries are file-locked, so two
-`envy sync` runs in two terminals cooperate.
+`envy install` runs in two terminals cooperate.
 
 ## Completion is final
 
@@ -100,7 +109,7 @@ re-validates it. No timestamps, no re-hashing, no revalidation pass. A package
 stays done until either its identity changes, which names a different entry, or
 you delete the cache.
 
-That is why [`envy sync`](../../reference/cli/sync.md) is cheap to run
+That is why [`envy install`](../../reference/cli/install.md) is cheap to run
 repeatedly, and why deleting the [cache](../cache.md) is always safe.
 
 ## When something fails

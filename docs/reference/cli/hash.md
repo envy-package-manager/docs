@@ -129,7 +129,7 @@ envy hash cmake-4.2.3-macos-universal.tar.gz | diff - expected.txt
 envy hash --tree third_party/nanocobs
 ```
 
-Run it before and after an `envy sync` that reported a package as re-vendored.
+Run it before and after an `envy install` that reported a package as re-vendored.
 The digest that changed is the one whose directory somebody edited. See
 [Vendoring](/concepts/vendoring#staying-in-sync).
 
