@@ -9,9 +9,10 @@ Print the line to add to your shell profile to enable
 [shell hooks](/concepts/environment/shell-hooks), which activate each project as
 you `cd` into it and restore your environment as you leave.
 
-This command does not create the hook file. envy maintains it in the user-wide
-cache during self-deploy, so any earlier envy command has already put it there.
-`shell` finds the one for your shell and prints how to source it. Shell startup
+envy keeps the hook files in the user-wide cache and writes them whenever it
+installs itself into that cache. From envy 0.9.0, `shell` does that first, so
+the hook file exists by the time it prints how to source it. Inside a project
+on its own cache tree, `shell` writes nothing and only prints. Shell startup
 runs no envy. Entering a project runs that project's
 [`envy activate`](./activate.md), and the hook updates itself across envy
 versions.
@@ -38,11 +39,10 @@ It is not a bare line for redirection, so copy it rather than appending the
 command's output to your profile. The path uses `$HOME`, or PowerShell's
 `${env:...}` syntax, so it stays portable across machines.
 
-If the hook file is missing, `shell` says so. On a normal project that means
-running any envy command, which triggers self-deploy. On a project using its own
-cache tree it means running one in a project on the user-wide cache, or setting
-`ENVY_CACHE_ROOT`, because a local tree never populates hooks. `shell` also names
-a stale project-local `shell/` directory an older envy left behind, so you can
+If the hook file is still missing, `shell` fails and says why. A local cache
+tree never populates hooks. Run `envy shell` from a directory outside every
+local-cache project, or set `ENVY_CACHE_ROOT`. `shell` also names a
+stale project-local `shell/` directory an older envy left behind, so you can
 delete it once your profile points at the real one.
 
 ## Examples
@@ -83,6 +83,21 @@ envy shell powershell
 
 The `${env:...}` form is native PowerShell syntax, so the line stays valid on
 any machine regardless of where the profile directory lives.
+
+### To rewrite the hook files from scratch
+
+```bash
+rm -rf "$(envy cache --user-wide-root)/shell"
+envy shell zsh
+```
+
+```powershell
+Remove-Item -Recurse -Force "$env:LOCALAPPDATA\envy\shell"
+envy shell powershell
+```
+
+Run it outside any project that uses its own cache tree. envy writes every
+shell's hook file again, and then prints the line for yours.
 
 ### To find the hook path when your cache is not in the default place
 

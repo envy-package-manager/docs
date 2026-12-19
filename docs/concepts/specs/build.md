@@ -31,16 +31,11 @@ Enough when nothing in the command depends on options, platform, or paths.
 
 ### function returning a script
 
-The common middle ground: compute the script and return it. `envy.template`
-keeps it readable and raises on a missing placeholder value instead of
-substituting an empty string.
+The common middle ground: compute the script and return it.
 
 ```lua
 BUILD = function(install_dir, stage_dir, fetch_dir, tmp_dir, opts)
-  return envy.template([[
-    ./configure --prefix={{prefix}}
-    make -j
-  ]], { prefix = install_dir })
+  return "./configure --prefix=" .. install_dir .. "\nmake -j"
 end
 ```
 
@@ -48,43 +43,45 @@ end
 final location, because that path is baked into the binaries. A package
 configured for the staging directory and then moved is broken.
 
-### function using dependency products
+### scripts using dependency products
 
-This is the standard way to put another package's tool into a script. Declare the
-dependency, then let `envy.product(name)` supply the absolute path as a template
-value:
+This is the standard way to put another package's tool into a script. Declare
+the dependency, then name the product as `{{name}}`. From envy 0.9.0, envy
+replaces each placeholder with the provider's absolute path before the script
+runs:
 
 ```lua
 DEPENDENCIES = { { product = "ninja" }, { product = "cmake" } }
 
 BUILD = function(install_dir, stage_dir, fetch_dir, tmp_dir, opts)
-  return envy.template([[
-mkdir build
-cd build
-{{cmake}} -G Ninja ../llvm -DCMAKE_MAKE_PROGRAM={{ninja}} -DCMAKE_BUILD_TYPE=Release
-{{ninja}} {{targets}}
-]], {
-    cmake = envy.product("cmake"),
-    ninja = envy.product("ninja"),
-    targets = table.concat(opts.tools, " "),
-  })
+  return [[
+{{cmake}} -S llvm -B out -G Ninja -DCMAKE_MAKE_PROGRAM={{ninja}} -DCMAKE_BUILD_TYPE=Release
+{{ninja}} -C out ]] .. table.concat(opts.tools, " ")
 end
 ```
 
-`envy.product` looks the name up in this package's resolved product dependencies
-and returns the provider's absolute path. Nothing in the script mentions a cache
-path. Two rules govern the call:
+Nothing in the script mentions a cache path. Two rules govern a placeholder:
 
-- The name has to be **declared**. An undeclared name is an error rather than a
+- The name has to be **reachable**. It is a product of this spec or of a package
+  in its dependency closure. An unreachable name is an error rather than a
   lookup, because the dependency edge is what guarantees cmake exists before
   this build runs.
-- The dependency's `needed_by` has to be at or before the phase you call from.
-  The default is `build`, which is why the call above works in `BUILD`. To
-  resolve a product inside `FETCH`, declare it
+- The dependency's `needed_by` has to be at or before the current phase. The
+  default is `build`, which is why the placeholders above work in `BUILD`. To
+  name a product inside `FETCH`, declare it
   `{ product = "jf", needed_by = "fetch" }`. Without that, envy reports
   `product 'jf' needed_by 'build' but accessed during 'fetch'`.
 
-`envy.package(identity)` follows the same rules and returns the package
+`{{` always starts a product name, so other text that uses `{{x}}` is written
+`{{{{x}}}}`. See [Naming products in scripts](./products.md#naming-products-in-scripts)
+for quoting, command products, and custom shells.
+
+The build also finds products by bare name. When the project stamps product
+scripts, its bin directory is on the build's `PATH`, so a Makefile that calls
+`ninja` runs the same ninja. See [Bare names on `PATH`](./products.md#bare-names-on-path).
+
+From Lua code, `envy.product(name)` returns the same path as a string under the
+same rules. `envy.package(identity)` returns a direct dependency's package
 directory, for a dependency whose author never named a product.
 
 ### function doing the work directly
@@ -110,10 +107,7 @@ where no binaries are published, and use prebuilt archives elsewhere.
 ```lua
 if envy.PLATFORM == "darwin" then
   BUILD = function(install_dir, stage_dir, fetch_dir, tmp_dir, opts)
-    return envy.template([[
-      ./configure --prefix={{prefix}}
-      make -j
-    ]], { prefix = install_dir })
+    return "./configure --prefix=" .. install_dir .. "\nmake -j"
   end
 end
 ```
@@ -132,8 +126,7 @@ commitment:
 -- 1. Branch, and write both dialects.
 BUILD = function(install_dir, stage_dir, fetch_dir, tmp_dir, opts)
   if envy.PLATFORM == "windows" then
-    return envy.template([[cmake --build . --config Release --target install]],
-                         {})
+    return "cmake --build . --config Release --target install"
   end
   return "make -j && make install"
 end
@@ -152,7 +145,7 @@ end
 A project that wants one dialect everywhere sets
 [`DEFAULT_SHELL`](../shells.md#default_shell), which is the manifest-wide version
 of option 2. `check`, on by default, works differently per platform: bash gets
-`-e`, while envy injects fail-fast into generated PowerShell and cmd scripts. See
+`-e`, while envy adds fail-fast checks to PowerShell and cmd scripts. See
 [How each built-in is invoked](../shells.md#how-each-built-in-is-invoked).
 
 ## Failure
@@ -165,4 +158,4 @@ build over. `fetch/` survives, so nothing downloads twice.
 
 - [STAGE](./stage.md) for the tree `BUILD` starts from.
 - [INSTALL](./install.md) for turning the build result into the package.
-- [Declaring Dependencies](../dependencies/declaring.md) for making `envy.product` legal.
+- [Declaring Dependencies](../dependencies/declaring.md) for making a product name reachable.

@@ -18,7 +18,7 @@ That can be one package entry, a whole identity, or the entire root. The next
 ## Usage
 
 ```
-envy cache [--root | --user-wide-root | --local | --shared]
+envy cache [--root | --user-wide-root | --local | --shared | --self-deploy]
 ```
 
 | Flag | Effect |
@@ -28,8 +28,13 @@ envy cache [--root | --user-wide-root | --local | --shared]
 | `--user-wide-root` | Print the user-wide cache root and nothing else. That is the tree a project-local checkout reads to find an already-downloaded envy binary, and the only place [shell hooks](/concepts/environment/shell-hooks) live. |
 | `--local` | Use this project's own tree from now on. |
 | `--shared` | Use the user-wide cache from now on. |
+| `--self-deploy` | Install the running envy into the resolved cache root and print that root. Fails if nothing landed. Requires envy 0.9.0. |
 
 The flags are mutually exclusive, so one invocation performs one action.
+
+You will rarely type `--self-deploy`. It is the step a launcher runs after it
+downloads envy into a temporary directory: the download installs itself into the
+cache, the launcher deletes the temporary copy, and the cached copy runs.
 
 ### Reading the root
 
@@ -83,7 +88,8 @@ so asking for the default clears it rather than restating it. Neither flag moves
 an existing tree: relocating a multi-GB cache is slow and would race any other
 envy process holding a lock, so the old root is named and deleting it is your
 call. Both need a discoverable manifest, and they honor `--project` like every
-other manifest-aware command.
+other manifest-aware command. From envy 0.9.0, both refuse on a host whose OS
+[`@envy platforms`](../manifest.md) leaves out.
 
 Both also deploy envy into the tree the project is *about* to use rather than
 the one still recorded, so `envy cache --shared` on a fresh clone costs no
@@ -93,14 +99,15 @@ tree it is abandoning.
 ### Precedence
 
 The root honors the full chain: `--cache-root` or `ENVY_CACHE_ROOT` (which must
-be absolute), then a marker file, then `@envy cache-mode`, then `@envy
-cache-local` being present at all, then the platform default:
-`~/Library/Caches/envy` on macOS, `$XDG_CACHE_HOME/envy` or `~/.cache/envy` on
-Linux, `%LOCALAPPDATA%\envy` on Windows. Directive paths are relative literals
-anchored to the manifest's directory, never the working directory. envy reads
-them out of the manifest as text, so a broken manifest above your working
-directory cannot stop the report. Under `--cache-root` it does not read a
-manifest at all.
+be absolute, with no `..` component), then a marker file, then
+`@envy cache-mode`, then `@envy cache-local` being present at all, then the
+platform default: `~/Library/Caches/envy` on macOS, `$XDG_CACHE_HOME/envy` or
+`~/.cache/envy` on Linux, `%LOCALAPPDATA%\envy` on Windows. An empty or
+relative `HOME`, `XDG_CACHE_HOME`, or `LOCALAPPDATA` counts as unset. Directive
+paths are relative literals anchored to the manifest's directory, never the
+working directory. envy reads them out of the manifest as text, so a broken
+manifest above your working directory cannot stop the report. Under
+`--cache-root` it does not read a manifest at all.
 
 Measurement is a parallel walk using native directory enumeration. Sizes are
 apparent file sizes, and symlinked trees are excluded so nothing is
@@ -135,8 +142,8 @@ leaves the old tree behind until you delete it. From envy 0.6.0, a spec with a
 `acme.github~libusb-hidapi@r0/...`, so the instances of one spec can be told
 apart. Envy deployment rows are the
 versions your projects have pinned over time. `Other` is everything else the
-cache holds, such as downloaded specs, shell hooks, activation markers, and lock
-files, listed so the total reconciles.
+cache holds, such as downloaded specs, shell hooks, activation markers, command
+scripts, and lock files, listed so the total reconciles.
 
 ## Examples
 
@@ -198,8 +205,9 @@ envy install
 Everything the project downloads now lives under its own tree, so deleting the
 project reclaims all of it. `envy cache --shared` puts you back on the user-wide
 cache. Neither command copies anything, and the next `install` populates the new
-root. The wrappers in the bin directory need no attention: they resolve their
-package at call time, so they follow the cache root without being rewritten.
+root. The product scripts in the bin directory need no attention: they resolve
+their package at call time, so they follow the cache root without being
+rewritten.
 
 ### To retire old envy versions only
 

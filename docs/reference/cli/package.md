@@ -43,6 +43,11 @@ Two other errors: a query naming an entry excluded on this platform, and a query
 naming a package that is not cache-managed. A
 [user-managed](/concepts/specs/user-managed) package has no cache tree to print.
 
+From envy 0.9.0, `package` refuses on a host whose OS
+[`@envy platforms`](../manifest.md) leaves out. Under `@envy deploy "true"`, it
+first writes any product scripts the bin directory is missing for the package's
+graph. It never updates or deletes one. That is [`install`](./install.md)'s job.
+
 ## Examples
 
 ### To get an include directory for a compiler flag
@@ -68,8 +73,8 @@ resolve relative to.
 RUN envy package envy.ninja@r0 > /dev/null
 ```
 
-This installs ninja and its dependencies without deploying wrappers or touching
-the rest of the manifest.
+This installs ninja and its dependencies without touching the rest of the
+manifest.
 
 ### To rebuild one package from source while debugging its spec
 

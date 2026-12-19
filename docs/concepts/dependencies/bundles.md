@@ -31,8 +31,8 @@ PACKAGES = {
 
 `BUNDLES` maps an alias to a declaration, and an entry uses `bundle = "<alias>"`
 in place of `source`. One `ref` covers every spec taken from that bundle, so the
-whole toolbox upgrades atomically: advance the ref, run `sync`, and every spec
-moves together.
+whole toolbox upgrades atomically: advance the ref, run `envy install`, and every
+spec moves together.
 
 | Field | Meaning |
 | --- | --- |
@@ -104,6 +104,10 @@ and never caches it, so edits land on the next run. From envy 0.8.0 this holds
 for any identity, not only `local.` ones. A local archive is cached once, like a
 download.
 
+From envy 0.9.0, a package's cache key folds in each dependency's hash. The bundle
+a spec comes from does not count as one, so a spec keeps its cache entry across a
+bundle ref bump as long as its identity and options are unchanged.
+
 Declaring the same bundle identity twice with different sources or refs is an
 error rather than a silent winner.
 
@@ -156,7 +160,7 @@ FETCH = function(tmp_dir, opts)
 end
 ```
 
-The LuaCATS annotations are worth writing. `envy init` and `envy sync` maintain a
+The LuaCATS annotations are worth writing. `envy init` and `envy install` maintain a
 `.luarc.json`, so a bundle author gets completion and hover docs on their own
 helpers.
 
@@ -248,8 +252,8 @@ Artifactory would otherwise repeat the same shell in every spec:
 
 ```lua
 -- What you do not want in ten specs.
-envy.run(envy.product("jf") .. " rt download --flat --fail-no-op '" ..
-         repo .. "/" .. path .. "' '" .. dest .. "'")
+envy.run("{{jf}} rt download --flat --fail-no-op '" .. repo .. "/" .. path ..
+         "' '" .. dest .. "'")
 ```
 
 Put it in the bundle once. `envy.loadenv_spec` executes the module in a sandbox
@@ -271,16 +275,11 @@ end
 
 ---The same artifact through the CLI, for repos that need it to authenticate.
 ---Commits the file, so a FETCH that calls this returns nothing.
----@param opts table `{ jf, repo, path, dest, tmp_dir, sha256 }`
+---The caller must depend on the `jf` product.
+---@param opts table `{ repo, path, dest, tmp_dir, sha256 }`
 function M.download(opts)
-  envy.run(envy.template([[
-    {{jf}} rt download --flat --fail-no-op '{{repo}}/{{path}}' '{{dest}}'
-  ]], {
-    jf = opts.jf,
-    repo = opts.repo,
-    path = opts.path,
-    dest = envy.path.join(opts.tmp_dir, opts.dest),
-  }))
+  envy.run("{{jf}} rt download --flat --fail-no-op '" .. opts.repo .. "/" ..
+           opts.path .. "' '" .. envy.path.join(opts.tmp_dir, opts.dest) .. "'")
   envy.commit_fetch({ filename = opts.dest, sha256 = opts.sha256 })
 end
 
@@ -334,7 +333,8 @@ envy performs the download and verifies the hash. No `envy.commit_fetch` is
 involved. That call belongs to the imperative path, where a fetch function
 downloads into `tmp_dir` itself and has to move the result somewhere durable.
 `jfrog.download` above is that path, which is why it commits and why a `FETCH`
-calling it returns nothing.
+calling it returns nothing. Its `{{jf}}` resolves in the calling spec, so that
+spec needs a dependency that reaches a `jf` product.
 
 Four rules govern `envy.loadenv_spec`:
 

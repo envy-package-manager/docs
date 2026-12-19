@@ -86,7 +86,9 @@ STAGE = "unzip -q payload.zip && rm payload.zip"
 ```
 
 The script runs in the staging destination. It replaces the default extraction
-rather than following it, so if you write `STAGE`, unpacking is your job.
+rather than following it, so if you write `STAGE`, unpacking is your job. A
+product goes in as `{{name}}`, as in `{{7z}} x payload.7z`. See
+[Naming products in scripts](./products.md#naming-products-in-scripts).
 
 ### function
 
@@ -141,7 +143,8 @@ spec that assembles its package by hand gets a scratch area to work in. See
 Everything libarchive reads: `tar`, `tar.gz`, `tar.xz`, `tar.bz2`, `tar.zst`,
 `zip`, `7z`, `rar`, `iso`, and bare compressed streams. envy detects the format
 from content rather than the filename. A `.tgz` that is really a zip still works.
-Permissions, timestamps, and symlinks are preserved.
+Permissions, timestamps, and symlinks are preserved. See
+[Symlinks](./fetch.md#symlinks) for Windows.
 
 A bare compressed stream is a `.gz`, `.bz2`, `.xz`, `.zst`, or `.lzma` whose
 name does not end in `.tar` before the suffix. envy decompresses it to one file

@@ -18,16 +18,18 @@ CI runner, and a Docker build.
 
 ## The `@envy` header
 
-The file starts with comment directives. Two readers parse them. One is envy
-itself. The other is the committed bootstrap scripts. Those are plain shell and
-batch, and they read the directives as text to learn which envy to download.
+The file starts with comment directives. envy reads them, and so do the
+committed bootstrap scripts and the shell hooks. Those are plain shell and
+batch, and they read the directives as text to learn which envy to download and
+where the bin directory is.
 
 ```lua title="envy.lua"
 -- @envy schema "1"
--- @envy version "0.2.0"
+-- @envy version "0.9.0"
 -- @envy sha256sums "a17e9c4f...c93f"
 -- @envy mirror "https://envy-mirror.acme.example"
 -- @envy bin "bin"
+-- @envy platforms "all"
 -- @envy deploy "true"
 -- @envy root "true"
 ```
@@ -37,8 +39,9 @@ batch, and they read the directives as text to learn which envy to download.
 | `schema "N"` | no | Manifest/spec schema version. |
 | `version "x.y.z"` | recommended | The envy release this project runs. If absent, the project floats to the latest release. |
 | `sha256sums "<64 hex>"` | no | The sha256 of that release's `SHA256SUMS` file. Bootstrap verifies every envy binary it downloads against it. Requires `version`. A pin names one release, so envy rejects the combination rather than stop verifying when the version is resolved dynamically. |
-| `bin "<relpath>"` | yes, for `sync`, `deploy`, and `run` | The project's bin directory, relative to the manifest. Holds the committed bootstrap scripts and any deployed wrappers. |
-| `deploy "true\|false"` | no (default: off) | Whether `sync`/`deploy` write [product wrapper scripts](./environment/product-scripts.md) into the bin dir. |
+| `bin "<relpath>"` | yes | The project's bin directory, relative to the manifest. Holds the committed bootstrap scripts and any [product scripts](./environment/product-scripts.md). |
+| `platforms "posix\|windows\|all"` | yes, to write the bin dir | The OSs the bin directory serves. `envy install` writes scripts for each and deletes envy's own for any other. See [one manifest, three platforms](#one-manifest-three-platforms). Requires envy 0.9.0. |
+| `deploy "true\|false"` | no (default: off) | Whether `envy install` writes [product scripts](./environment/product-scripts.md) and [command](./environment/commands.md) entries into the bin dir. |
 | `root "true\|false"` | no (default: true) | Superproject boundary. `false` means discovery keeps searching upward. See [discovery](#manifest-discovery). |
 | `mirror "<url>"` | no | Where to download envy releases from, `https://` or `s3://`. `ENVY_MIRROR` overrides it. |
 | `cache-local "<path>"` | no | Keep this project's packages in a tree inside it, relative to the manifest. See [The Cache](./cache.md#where-the-root-lives). |
@@ -47,12 +50,14 @@ batch, and they read the directives as text to learn which envy to download.
 
 Header rules:
 
-- A directive is a comment: optional whitespace, `--`, optional whitespace,
-  `@envy`, a space or tab, the key, then a quoted value.
+- A directive is a comment in one form: `--`, a blank, `@envy`, a blank, the
+  key, a blank, then a quoted value. There are no escapes, and each key appears
+  once. The [Manifest Reference](../reference/manifest.md) lists every rule.
 - The first line of Lua code ends the header. Blank lines and ordinary comments
   do not. A directive-shaped comment below the first statement is only a
   comment, and envy will not read it.
-- The last occurrence of a key wins.
+- A misspelled key is an error under the envy release the manifest pins. Any
+  other envy warns and reads past it.
 - Directives are data, not code. `envy use` and `envy cache` read them as text
   without executing the manifest, so they still work when the pinned envy cannot
   be downloaded.
@@ -66,6 +71,7 @@ Header rules:
 | `PACKAGE_DEPOTS` | table | Prebuilt-artifact indexes. URI strings, or `{ DEPENDS, FETCH }` tables for depots that need credentials or a tool to reach. Read from the root manifest only. See [Depots](./depots.md). |
 | `DEFAULT_SHELL` | constant, table, or function | Which shell runs string verbs project-wide ([Shells & Scripts](./shells.md)). Read from the root manifest only. |
 | `VENDOR_ROOT` | string | Project-relative directory that `vendor = true` entries are copied into. See [Vendoring](./vendoring.md). Read from the root manifest only. Needs envy 0.4.0. |
+| `COMMANDS` | table | Names in the bin directory that run a command line or a script, and what each installs first. See [Project Commands](./environment/commands.md). Read from the root manifest only. Needs envy 0.9.0. |
 
 These helpers are available in manifest code:
 
@@ -92,7 +98,7 @@ from.
 | `submodules` | boolean \| array of string | Git sources only. Check out the repository's submodules, `true` for all or a list of path selectors. See [Submodules](./specs/fetch.md#submodules). Requires envy 0.5.0. |
 | `sha256` | string | Integrity pin for a downloaded spec file. |
 | `options` | table | The settings this package is built with. Part of its identity. Functions are rejected, because options have to hash. |
-| `platforms` | array of string | Restrict this entry to some platforms, for example `"linux"` or `"darwin-arm64"`. See [Platforms](./specs/platforms.md). |
+| `platforms` | array of string | Restrict this entry to some platforms, for example `"linux"` or `"darwin-arm64"`. A name envy does not know fails the load. See [Platforms](./specs/platforms.md). |
 | `setup` | array of string | Which of the spec's [SETUP](./specs/setup.md) pairs to run. Nothing runs unless named here. |
 | `needed_by` | string | How early this package must be ready. One of `check`, `import`, `fetch`, `stage`, `build`, `install`. Defaults to `build`. See [Phase Ordering](./dependencies/ordering.md). |
 | `product` | string | Depend on a product name rather than an identity. See [Declaring Dependencies](./dependencies/declaring.md). |
@@ -144,10 +150,11 @@ from a bundle, project-local specs from disk, and one spec from a URL.
 
 ```lua title="envy.lua"
 -- @envy schema "1"
--- @envy version "0.2.0"
+-- @envy version "0.9.0"
 -- @envy sha256sums "a17e9c4fbb2d1e07c5a9f0d3e8b47c61f2a09d5e4c3b8a7f6e5d4c3b2a1908f7e"
 -- @envy mirror "https://envy-mirror.acme.example"
 -- @envy bin "bin"
+-- @envy platforms "all"
 -- @envy deploy "true"
 -- @envy root "true"
 
@@ -234,6 +241,9 @@ Commands that need a manifest walk up from an anchor directory. At each level:
    found, the one closest to the top wins.
 4. Reaching the filesystem root ends the walk the same way.
 
+The bootstrap scripts and the shell hooks walk the same way, so all of them land
+on the same manifest.
+
 A subproject checked out on its own therefore still works, because its manifest
 is the only candidate. Checked out inside a superproject, the superproject's
 manifest wins, and the component's packages arrive through composition instead
@@ -246,7 +256,7 @@ The anchor is chosen by this precedence, most specific first:
 | Anchor | Set by | Notes |
 | --- | --- | --- |
 | The manifest itself | `--manifest <path>` | No walk at all. Per-command. |
-| A named directory | `--project <dir>` | Global flag, so it goes before the subcommand: `envy --project ~/proj sync`. Last value wins. |
+| A named directory | `--project <dir>` | Global flag, so it goes before the subcommand: `envy --project ~/proj install`. Last value wins. |
 | The current directory | default | Also what `--subproject` anchors on, by definition. |
 
 `--subproject` means "the manifest nearest to where I stand", so it ignores an
@@ -259,7 +269,7 @@ Which project won is a [trace](../reference/observability.md) event rather than
 a log line:
 
 ```shell-session
-$ envy --trace sync
+$ envy --trace install
 manifest_resolved path=/Users/you/src/app/envy.lua anchor=/Users/you/src/app/bin mode=project nearest=false
 ```
 
@@ -270,28 +280,28 @@ it resolved is visible in the `PATH` the child inherits.
 
 ### A bin directory decides its own project
 
-The bootstrap script and every deployed wrapper inject `--project <their own
-directory>` ahead of your arguments. Without that, a wrapper answered for
-whichever project the caller happened to be standing in:
+The bootstrap script and every product script inject `--project <their own
+directory>` ahead of your arguments. A product script therefore answers for its
+own project, not for whichever project the caller is standing in:
 
 ```bash
 cd ~/unrelated
 ~/src/firmware/bin/uv run ./script.py   # uv, in ~/src/firmware's activation
 ```
 
-A wrapper runs its tool in its own project's activation: that project's bin
-directory on `PATH`, its `ENVY_PROJECT_ROOT`, and its packages'
-[`ENV`](./environment/package-env.md#product-scripts). A tool that shells out to
-a sibling product finds it. Nothing in a wrapper names the project's location,
-so a moved or re-cloned tree still works.
+A product script runs its tool in its own project's activation: that project's
+bin directory on `PATH`, its `ENVY_PROJECT_ROOT`, and its packages'
+[`ENV`](./environment/package-env.md). A tool that shells out to a sibling
+product finds it. Nothing in a product script names the project's location, so
+a moved or re-cloned tree still works.
 
 Because those scripts resolve their project by walking up from the bin
-directory, [`envy deploy`](../reference/cli/deploy.md) checks that the walk
-lands back on the manifest that owns them. See
-[what deploy refuses](../reference/cli/deploy.md#bin-directory-placement).
+directory, [`envy install`](../reference/cli/install.md) checks that the walk
+lands back on the manifest that owns them, and refuses a bin directory that
+would hand out another project's tools.
 
 One rule keeps everything consistent. The shell hook, the bootstrap script in
-the bin directory, the deployed wrappers, and envy itself all resolve the same
+the bin directory, the product scripts, and envy itself all resolve the same
 manifest. The `PATH` you get therefore belongs to the project envy is about to
 act on.
 
@@ -302,8 +312,9 @@ instead of letting each subproject form its own project.
 
 ```lua title="libs/firmware-common/envy.lua"
 -- @envy schema "1"
--- @envy version "0.7.0"
+-- @envy version "0.9.0"
 -- @envy bin "bin"
+-- @envy platforms "all"
 -- @envy deploy "true"
 -- @envy root "false"          -- a subproject, not a project boundary
 
@@ -320,8 +331,9 @@ PACKAGES = {
 
 ```lua title="envy.lua (the superproject root)"
 -- @envy schema "1"
--- @envy version "0.7.0"
+-- @envy version "0.9.0"
 -- @envy bin "bin"
+-- @envy platforms "all"
 -- @envy deploy "true"
 -- @envy root "true"
 
@@ -338,12 +350,19 @@ root loads. Its `source` paths and its `bundle` aliases resolve against
 `libs/firmware-common` in either case, so the root does not re-export `BUNDLES`.
 `envy.PROJECT_ROOT` is `libs/firmware-common` in both cases too.
 `envy.IS_SUBPROJECT` tells them apart. From inside `libs/firmware-common`,
-`envy sync` syncs the whole superproject, and `envy sync --subproject` syncs only
-that subproject into only its bin directory.
+`envy install` installs the whole superproject, and `envy install --subproject`
+installs only that subproject into only its bin directory.
 
 The subproject's header is inert. The root header alone decides the envy
-version, the cache tree, and the bin directory a run uses. See [The bootstrap
-boundary](../guides/monorepos.md#the-bootstrap-boundary).
+version, the cache tree, the bin directory, and the OSs it serves. See [The
+bootstrap boundary](../guides/monorepos.md#the-bootstrap-boundary).
+
+The same goes for the root-only globals. A subproject's `PACKAGE_DEPOTS` and
+`COMMANDS` do nothing until the root assigns them, all or in part:
+
+```lua
+COMMANDS = { lint = fwc.COMMANDS.lint }
+```
 
 ## One manifest, three platforms
 
@@ -352,23 +371,24 @@ it is per-platform except where you say so:
 
 | Concern | Where it belongs |
 | --- | --- |
+| Which OSs the bin directory serves | `@envy platforms "all"` |
 | A package only some platforms need | `platforms = { "windows" }` on the entry |
 | Packages kept inside the project rather than the user-wide cache | `@envy cache-local` |
 | A different interpreter for string verbs | [`DEFAULT_SHELL`](./shells.md), usually a function that branches on `envy.PLATFORM` |
 | A per-platform download URL or hash | inside the spec's `FETCH`, keyed on `envy.PLATFORM_ARCH` |
 
-The bin directory is the one place both platforms appear side by side. It holds
-`envy` and `envy.bat`, plus a POSIX and a `.bat` wrapper per product, and all of
-it is committed:
+The bin directory is the one place both platforms appear side by side. Under
+`@envy platforms "all"` it holds `envy` and `envy.bat`, plus a POSIX script and
+a small `.exe` per product, and all of it is committed:
 
 ```text
 bin/
 ├── envy          bash bootstrap
 ├── envy.bat      batch bootstrap
 ├── cmake
-├── cmake.bat
+├── cmake.exe
 ├── ninja
-└── ninja.bat
+└── ninja.exe
 ```
 
 Both bootstrap scripts parse the `@envy` header themselves, in bash and in batch,
@@ -377,9 +397,21 @@ manifest, and both honor `ENVY_CACHE_ROOT` and `ENVY_MIRROR`. A Windows develope
 cloning the repo runs `bin\envy.bat` and gets the same pinned envy from
 `%LOCALAPPDATA%\envy`.
 
-Write both flavors from whatever machine you have with
-`envy sync --platform all`. See
-[Product Scripts](./environment/product-scripts.md#the-windows-twin).
+`@envy platforms` decides what goes in the bin directory, not the machine that
+runs `envy install`. Every machine writes every declared OS's scripts and
+deletes envy's own for the rest, so a macOS run keeps `cmake.exe` current. See
+[Product Scripts](./environment/product-scripts.md).
+
+A machine whose OS the directive leaves out may read the project but not change
+it. `install`, `package`, `product <name>`, `bin`, `export`, `vendor`, `import`,
+`use`, `state clean`, and `cache --local` or `--shared` refuse, naming the
+directive:
+
+```text
+error: install: '@envy platforms "windows"' excludes this host's OS (darwin); declare "posix" or "all" to work on this project here
+```
+
+Listings, reports, and activation still run there.
 
 One Lua detail: `envy.abspath` returns a native path, so it produces backslashes
 on Windows. Pass its result around, and use

@@ -18,15 +18,13 @@ A spec declares what it needs:
 ```lua title="specs/clang-tools.lua"
 DEPENDENCIES = { { product = "ninja" }, { product = "cmake" } }
 
-BUILD = function(install_dir, stage_dir, fetch_dir, tmp_dir, opts)
-  return envy.template([[
-    {{cmake}} -G Ninja -DCMAKE_MAKE_PROGRAM={{ninja}} -S . -B build
-    {{ninja}} -C build
-  ]], { cmake = envy.product("cmake"), ninja = envy.product("ninja") })
-end
+BUILD = [[
+{{cmake}} -G Ninja -DCMAKE_MAKE_PROGRAM={{ninja}} -S . -B build
+{{ninja}} -C build
+]]
 ```
 
-Four things follow from that declaration:
+Five things follow from that declaration:
 
 1. **The project decides who provides `cmake`.** The spec names a capability, not
    a package, so a project can satisfy it with any spec that offers that product.
@@ -34,9 +32,14 @@ Four things follow from that declaration:
    cmake and ninja install concurrently with this package's own fetch and stage.
 3. **The edge has a phase attached.** `cmake` is needed by `build`, so this
    package can fetch and stage while cmake is still installing.
-4. **`envy.product("cmake")` is legal only because the edge was declared.** An
-   undeclared name is an error rather than a lookup, and the edge is what
-   guarantees cmake is installed before `BUILD` runs.
+4. **`{{cmake}}` resolves only because the edge was declared.** A name nothing
+   in the package's dependency closure provides is an error rather than a
+   lookup, and the edge is what guarantees cmake is installed before `BUILD`
+   runs.
+5. **The package's hash covers what the edge resolved to.** From envy 0.9.0, a
+   package's cache key folds in the hash of every dependency, at every depth.
+   Two projects that pick different cmake providers get two entries for this
+   package.
 
 ## The four pages
 

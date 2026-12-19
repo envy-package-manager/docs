@@ -59,6 +59,11 @@ names may contain alphanumerics, `_`, `.`, and `-`.
 | `CHECK` | Shell command. Exit 0 means already satisfied. | `CHECK(pkg_dir, opts)` returning `true` or `false`, or a string that runs as a shell command whose exit status decides. |
 | `INSTALL` | Shell script. | `INSTALL(pkg_dir, opts)` returning nothing, or a string that runs as a shell script. |
 
+From envy 0.9.0, a pair's strings name products as `{{name}}`, the same as a
+string verb. envy checks them for every selected pair before any pair runs. A
+pair probes the host, so its scripts do not get the project's bin directory on
+`PATH`. See [Naming products in scripts](./products.md#naming-products-in-scripts).
+
 `pkg_dir` is the installed package directory, with a trailing separator, for a
 cache-managed package. It is `nil` for a [user-managed](./user-managed.md) one,
 which has no package tree.
@@ -96,13 +101,13 @@ the prompt the child was waiting on.
 1. Platform filter. A `PLATFORMS` mismatch skips the pair.
 2. `CHECK`. If satisfied, nothing runs.
 3. Lock. envy takes a cross-process lock for this `(package, pair)`, so two
-   concurrent `envy sync` runs cannot both install the same udev rule.
+   concurrent `envy install` runs cannot both install the same udev rule.
 4. `CHECK` again, because the other process may have just done the work.
 5. `INSTALL`.
 
 A pair is therefore idempotent, and `CHECK` is the only re-run gate. Nothing
 about a pair is cached: its lock entry is ephemeral and always purged, so every
-`sync` re-asks the question. Keep `CHECK` a fast query rather than a full audit.
+`install` re-asks the question. Keep `CHECK` a fast query rather than a full audit.
 
 While `INSTALL` runs, its row shows the package's `[identity]` and the spec's
 [`DISPLAY`](../../reference/spec-globals.md#display). On success the row goes

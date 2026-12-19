@@ -6,9 +6,9 @@ title: envy import
 # `envy import`
 
 Put exported package archives into the cache by hand. During a normal
-[`sync`](./sync.md) a configured depot does this automatically. `import` is the
-manual path, for sneakernet transfers, pre-seeding a build machine, air-gapped
-networks, and checking that an artifact you published is usable.
+[`install`](./install.md) a configured depot does this automatically. `import`
+is the manual path, for sneakernet transfers, pre-seeding a build machine,
+air-gapped networks, and checking that an artifact you published is usable.
 
 ## Usage
 
@@ -37,6 +37,11 @@ prints the resulting package path to stdout. An archive of a non-`EXPORTABLE` sp
 restores its `fetch/` tree instead and prints `fetch-only import: <path>`. A
 cache entry that already exists is left alone and reported as `cached`.
 
+From envy 0.9.0, an import lands whole or not at all. envy unpacks the archive
+into a scratch directory and moves it into place only once it is complete. A
+truncated or corrupt archive leaves nothing behind. In single-archive mode that
+is an error, and so is an archive that holds neither `pkg/` nor `fetch/`.
+
 **An index file or a directory** is treated as a depot for one run. envy builds
 an index from it, then installs the manifest's packages through it. Both modes
 therefore perform a full `install`. Packages whose artifacts match are satisfied
@@ -46,8 +51,14 @@ Hash verification follows the index. A `.txt` index always carries a sha256 per
 entry, so those imports are always verified. `--dir` alone carries none, and
 `--dir --checksums` restores them. A mismatch is a warning rather than a failure.
 envy declines the artifact and builds that package normally, so a corrupt
-archive costs time rather than correctness. A single-archive import is
-unverified, because its filename is the only claim made about it.
+archive costs time rather than correctness. A truncated or unreadable archive
+gets the same treatment. A single-archive import is unverified, because its
+filename is the only claim made about it.
+
+The index and directory modes load the manifest, so they refuse on a host
+whose OS [`@envy platforms`](../manifest.md) leaves out. Under
+`@envy deploy "true"`, they first write any product scripts the bin directory is
+missing for the packages they install. They never update or delete one.
 
 ## Examples
 
@@ -108,6 +119,14 @@ An archive only imports on the platform it was exported for, since the platform
 is part of the cache key encoded in its filename. Importing a
 `...-darwin-arm64-...` archive on Windows resolves to a cache entry nothing will
 ever look for.
+
+An archive that holds a symlink needs a Windows account that may create one:
+Developer Mode on (Settings > System > For developers), or an elevated prompt.
+Without it, `import` fails naming the package, the link, and that fix. A cache
+on a volume without links, such as FAT, exFAT, or some network shares, fails
+the same way and names the directory. A depot import that hits this fails the
+package rather than building it from source, because the source build makes the
+same link.
 
 ## See also
 

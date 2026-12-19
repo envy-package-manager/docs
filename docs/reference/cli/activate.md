@@ -96,9 +96,9 @@ envy install
 eval "$(envy activate zsh)"
 ```
 
-With the shell hook this happens on its own. `envy install`, `envy sync`, and
-any command that installs a package mark the project, and every activated shell
-in it refreshes at its next prompt.
+With the shell hook this happens on its own. `envy install` and any command
+that installs a package mark the project, and every activated shell in it
+refreshes at its next prompt.
 
 ### To see what activation changes
 

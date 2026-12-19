@@ -11,6 +11,9 @@ title: Glossary
   to the tool they run.
 - **Bundle**: a versioned container distributing many specs behind one pin.
 - **Cache**: the per-user, content-addressed store shared by all projects.
+- **Command**: an entry in the root manifest's `COMMANDS`. A name in the bin
+  directory that runs a command line or a script, after installing what it
+  needs.
 - **Depot**: an optional remote store of prebuilt package artifacts.
 - **ENV**: a spec global naming the environment variables a package sets for
   activated shells, product scripts, and the builds of packages that depend on
@@ -22,15 +25,20 @@ title: Glossary
 - **Manifest**: `envy.lua`, a project's pinned toolchain declaration.
 - **Options**: per-entry configuration passed to every verb. Part of the
   package's identity.
-- **Package**: one installed instance of a spec, keyed by `(identity, options,
-  platform)`.
+- **Package**: one installed instance of a spec, keyed by its identity, options,
+  platform, and dependencies.
+- **Placeholder**: `{{name}}` in a command, a phase string, or an `envy.run`
+  script. envy replaces it with the named product's path or command line before
+  any shell reads the text.
 - **Platform**: an OS name, `darwin`, `linux`, or `windows`, optionally with an
   architecture, `arm64` or `x86_64`. Part of every package's cache key, and the
-  thing platform filters match against.
+  thing platform filters match against. `@envy platforms` names OSs for the bin
+  directory instead: `posix`, `windows`, or `all`.
 - **Product**: a named capability a package exposes: an executable path, a
   plain value, or a command line built from other products.
-- **Product script**: a deployed wrapper in the project bin dir that installs
-  and runs an executable product in the project's activation.
+- **Product script**: a file in the project's bin directory for an executable
+  product, a POSIX script or a small `.exe` on Windows. It installs the
+  product's package and runs the tool in the project's activation.
 - **Root manifest**: the manifest that governs. Manifests with
   `@envy root "false"` defer upward.
 - **Setup pair**: a named CHECK/INSTALL couple that performs host-state work,

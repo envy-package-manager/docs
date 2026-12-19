@@ -37,9 +37,8 @@ PACKAGES = {
 ```
 
 That copies the package into `third_party/nanocobs/` under the manifest's
-directory. [`envy sync`](../reference/cli/sync.md) and
-[`envy install`](../reference/cli/install.md) do the copying as part of the
-normal run, so nothing extra has to be typed to keep a vendored tree current.
+directory. [`envy install`](../reference/cli/install.md) does the copying as
+part of the normal run, so nothing extra has to be typed to keep a vendored tree current.
 [`envy vendor`](../reference/cli/vendor.md) runs the same step on its own, for
 [repairing one package](#restoring-a-copy-on-demand) or asking what has drifted.
 
@@ -151,10 +150,9 @@ for a first copy, or `re-vendored 41 files to ...: contents were dirty` for a
 repair. Destinations are named relative to the project root. A package whose
 copy already matched draws nothing, because nothing was copied.
 
-That outcome is the whole row. It replaces what the payload did — `cache hit`,
-or `installed (2.5s)` — rather than appearing alongside it, because vendoring is
-the last phase to run and the payload verdict says nothing about what was
-written into the project. The
+That outcome is the whole row. It replaces what the payload did, such as
+`cache hit` or `installed (2.5s)`. Vendoring is the last phase to run, and the
+payload verdict says nothing about what was written into the project. The
 [`pkg_outcome` trace event](../reference/observability.md) is unaffected and
 still records `cache_hit` or `installed`, since a machine reader wants the
 payload's verdict. Under [`envy vendor`](../reference/cli/vendor.md) the command
@@ -195,7 +193,7 @@ envy vendor --all --dry-run    # what has drifted, without changing anything
 envy vendor patched --force    # repair a destination auto_sync exempts
 ```
 
-It decides exactly as a `sync` would, and repairs the same way. What it adds is
+It decides as an `install` would, and repairs the same way. What it adds is
 control over *which* packages and *whether*: name one package and its vendored
 neighbours are left alone, `--force` overrides an exemption, and `--dry-run`
 reports the decision while touching no vendored file.
@@ -212,9 +210,9 @@ only runs the build system, an IDE opening the tree cold, or a downstream
 consumer that vendors your repo in turn. A committed tree is adopted rather than
 recopied, so it does not churn.
 
-Add it to `.gitignore` when everyone building the project runs `envy sync` first.
-The tree is then a build artifact, one `sync` away from existing, and it stays
-out of diffs.
+Add it to `.gitignore` when everyone building the project runs `envy install`
+first. The tree is then a build artifact, one `install` away from existing, and
+it stays out of diffs.
 
 A vendored tree is reproducible either way. The bytes come from the package, and
 the package is pinned by the manifest.

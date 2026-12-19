@@ -42,6 +42,11 @@ Reference 'local.dupe' in spec 'local.consumer@v1' is ambiguous: local.dupe@v1, 
 The fix is to make the query more specific, or to stop declaring two packages
 that both answer to it.
 
+From envy 0.9.0, the package a weak entry settles on is part of the consumer's
+cache key. Two projects that settle one spec's weak `python` on different packages
+get two cache entries for that spec, and so does anything that depends on it. See
+[The Cache](../cache.md).
+
 ## Products
 
 A product name is a project-wide registry entry, and the rules are strict on
@@ -51,8 +56,8 @@ purpose:
   naming both: `Product 'cmake' provided by multiple specs: acme.cmake@r0,
   envy.cmake@r0`. There are no priority rules, because a silent winner would be
   worse than a failure. The registry is keyed on the **package**, not the spec,
-  so two instances of ONE spec collide the same way — and then the message names
-  that identity twice. A spec a manifest instantiates several times therefore has
+  so two instances of one spec collide the same way. The message then names that
+  identity twice. A spec a manifest instantiates several times therefore has
   to compute its product names from its options rather than hardcode them.
 - **A constrained product must come from its named provider.** An entry that
   carries both `product` and `spec` pins the provider, and a mismatch is an error:
@@ -144,7 +149,8 @@ dependencies.
   `acme.cmake@r0` and a file declaring something else is an error.
 - **Only the entry's platform filter applies.** An entry whose `platforms`
   exclude this machine never instantiates, with no error. A spec's `PLATFORMS`
-  only narrows its product wrappers. See [Platforms](../specs/platforms.md).
+  only narrows which OSs get its product scripts. See
+  [Platforms](../specs/platforms.md).
 
 ## Determinism
 

@@ -5,20 +5,20 @@ title: First Steps
 
 # First Steps
 
-A tour from a fresh clone to running project tools, and then the three commands
-worth knowing.
+A tour from a fresh clone to running project tools, and then the commands worth
+knowing.
 
 :::note[How examples are written]
 
-Examples throughout this manual call tools by bare name, `envy sync` and
+Examples throughout this manual call tools by bare name, `envy install` and
 `cmake --version`, which assumes the [shell hook](./shell-integration.md) is
 installed. The hook puts the project's bin directory on `PATH` while you are
 inside the project.
 
 Without the hook, every one of those commands still works with the bin directory
-in front: `./bin/envy sync` and `./bin/cmake --version` on macOS and Linux,
-`bin\envy.bat sync` and `bin\cmake.bat --version` on Windows. That is the form
-CI jobs use, since no interactive shell is involved.
+in front: `./bin/envy install` and `./bin/cmake --version` on macOS and Linux,
+`bin\envy.bat install` and `bin\cmake --version` on Windows. That is the form CI
+jobs use, since no interactive shell is involved.
 
 :::
 
@@ -34,15 +34,16 @@ cmake version 4.4.0
 ```
 
 That one line of install output is the whole setup. `bin/cmake` is a committed
-wrapper, it asked `bin/envy` for cmake's path, `bin/envy` downloaded the pinned
-envy, and envy installed cmake. The second call prints only cmake's own output.
+product script. It handed the call to `bin/envy`, which downloaded the pinned
+envy, and envy installed cmake and ran it. The second call prints only cmake's
+own output.
 
 Only what that tool needed was installed, not the whole manifest. See
 [Installation](./installation.md).
 
 ## Install everything at once
 
-When on-demand is not what you want, `install` fills the cache and stops there:
+When on-demand is not what you want, `install` installs the whole manifest:
 
 ```shell-session
 $ envy install
@@ -51,62 +52,65 @@ $ envy install
 [envy.python@r1] installed (31.4s)
 ```
 
-One line per package. Reach for it before going offline, and in CI when you want
-the job to fail at install rather than mid-compile.
+One line per package. Reach for it after editing the manifest, before going
+offline, and in CI when you want the job to fail at install rather than
+mid-compile.
 
-`sync` is the same thing plus the bin directory, so it adds a summary line when
-the bin directory changed:
+`install` also keeps the bin directory current. When a manifest edit adds,
+removes, or renames a product, it writes or prunes the product scripts before
+installing, and adds a summary line:
 
 ```shell-session
-$ envy sync
+$ envy install
 deploy: 12 product script(s) (1 created, 0 updated, 11 unchanged, 0 removed)
 ```
 
-Run that one after editing the manifest, which is when a wrapper has to be
-written or pruned. Both are idempotent and incremental, and running either again
-installs nothing.
-
-Run it a second time and it prints nothing:
+It is idempotent and incremental. Run it a second time and it prints nothing:
 
 ```shell-session
-$ envy sync
+$ envy install
 $
 ```
 
 That means it succeeded. A package prints a line only if it did something, and
-the deploy summary appears only when a wrapper was written or pruned, so a
-project that is already correct has nothing to report. Redirect the output to a
+the deploy summary appears only when a product script was written or pruned, so
+a project that is already correct has nothing to report. Redirect the output to a
 file and every package prints its outcome again, which is what keeps CI logs
 complete. See [a run with no work is
 silent](../reference/observability.md#a-run-with-no-work-is-silent).
 
-## The three verbs
+## The bin directory
 
-They are not synonyms.
+`install` writes the bin directory only when the manifest header says
+`@envy deploy "true"`. Without that line it installs packages and leaves the
+work tree alone. `@envy platforms` names the operating systems the bin directory
+serves, so a macOS run writes the Windows product scripts too when the project
+declares `"all"`.
 
-| Command | Packages | Bin directory |
-| --- | --- | --- |
-| [`envy install`](../reference/cli/install.md) | installs | untouched |
-| [`envy deploy`](../reference/cli/deploy.md) | untouched | written, refreshed, pruned |
-| [`envy sync`](../reference/cli/sync.md) | installs | written, refreshed, pruned |
+To refresh the bin directory without installing anything, restamp it:
 
-`install` is for warming a cache without touching the work tree, which is what
-you want in a Docker layer, a CI cache step, or anything you would rather not
-see in `git status`. `deploy` is for restoring a bin directory you cleaned, or
-picking up a product a spec just added, without reinstalling anything. `sync` is
-for a manifest edit, when both halves apply.
+```bash
+envy install --sync-only
+```
 
-The bin directory is the whole distinction. A wrapper resolves its package at
-call time, so a version bump, a cache wipe, or a switch to a project-local cache
-changes nothing about the wrappers and needs no `sync`. Adding, removing, or
-renaming a *product* does.
+That is the step after [`envy use`](../reference/cli/use.md) moves the pinned
+version, after an `@envy platforms` edit, or to restore a bin directory you
+cleaned.
+
+A product script resolves its package at call time, so a version bump, a cache
+wipe, or a switch to a project-local cache changes nothing in the bin directory.
+Adding, removing, or renaming a *product* does, and the next `envy install`
+writes the change. See [`envy install`](../reference/cli/install.md).
 
 ## Three ways to run project tools
 
-1. **The wrappers.** `cmake`. Committed, zero setup, works in any shell and
-   in CI. Each runs its tool with the packages'
+1. **The product scripts.** `cmake`. Committed, zero setup, works in any shell
+   and in CI. Each runs its tool with the packages'
    [`ENV`](/concepts/environment/package-env) applied. See
-   [Product Scripts](/concepts/environment/product-scripts).
+   [Product Scripts](/concepts/environment/product-scripts). A project can also
+   give a bin directory name a command of its own, such as a build entry point
+   that installs the project first. See
+   [Project Commands](/concepts/environment/commands).
 2. **[`envy run`](../reference/cli/run.md).** `envy run make -j` puts the bin
    directory on `PATH` for one command and sets `ENVY_PROJECT_ROOT`. Good for
    scripts, git hooks, and CI. `envy run --activate` also applies the packages'
@@ -115,8 +119,8 @@ renaming a *product* does.
    tools are on `PATH`, with its packages' variables set, until you leave.
 
 All three reach the same packages. Pick by context rather than by preference:
-wrappers and `envy run` are deterministic anywhere, hooks are for interactive
-work.
+product scripts and `envy run` are deterministic anywhere, hooks are for
+interactive work.
 
 ## Asking envy questions
 
@@ -149,15 +153,15 @@ envy install envy.cmake@r0  # this entry and its dependencies
 envy install python         # matches any namespace and revision
 ```
 
-See [query forms](../reference/cli/index.md#package-queries). Prefer `install`
-while iterating. A filtered `sync` prunes wrappers outside the filtered subgraph,
-so if you do use one, follow it with a bare `sync` when you are done.
+See [query forms](../reference/cli/index.md#package-queries). A query adds the
+product scripts its entries are missing and never prunes. A bare `envy install`
+reconciles the rest of the bin directory.
 
 ## What is safe
 
 - **Deleting the cache.** Everything in it is reconstructible. `rm -rf` is the
   supported cleanup tool.
-- **Running `sync` repeatedly.** It is incremental, and a no-op when nothing
+- **Running `install` repeatedly.** It is incremental, and a no-op when nothing
   changed.
 - **Interrupting a run.** A partial install is never marked complete, so the next
   run redoes it. Verified downloads survive, so the retry is cheaper.

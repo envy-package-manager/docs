@@ -19,11 +19,11 @@ cd firmware
 ./bin/cmake --version
 ```
 
-That is the whole procedure. There is no install step and no `envy sync` to run
-first. The first call does the work:
+That is the whole procedure. There is no install step and no `envy install` to
+run first. The first call does the work:
 
-1. `bin/cmake` is a committed [wrapper script](/concepts/environment/product-scripts)
-   that asks `bin/envy` where cmake is.
+1. `bin/cmake` is a committed [product script](/concepts/environment/product-scripts)
+   that hands the call to `bin/envy`.
 2. `bin/envy` is a committed bootstrap script. It downloads the pinned envy
    release into the cache.
 3. envy installs cmake, and cmake runs.
@@ -32,11 +32,11 @@ Later calls skip straight to the last step. The first call installs only what
 that tool needs, not the whole manifest, so trying one tool in an unfamiliar
 repo is cheap.
 
-[`envy sync`](/reference/cli/sync) exists for maintaining the bin directory after
-a manifest edit, and for installing everything up front rather than on demand.
-Using a project that is already set up does not require it.
+[`envy install`](/reference/cli/install) installs everything up front rather than
+on demand, and keeps the bin directory current after a manifest edit. Using a
+project that is already set up does not require it.
 
-If a project deploys no wrappers, its entry point is
+If a project deploys no product scripts, its entry point is
 [`envy run`](/reference/cli/run) instead:
 
 ```bash
@@ -54,7 +54,7 @@ You need one throwaway envy binary, once. Download the latest release, run
 ```bash
 curl -fsSL -O https://github.com/envy-package-manager/envy/releases/latest/download/envy-darwin-arm64.tar.gz
 tar -xzf envy-darwin-arm64.tar.gz -C /tmp
-/tmp/envy init . ./bin --pin-sums --deploy=true
+/tmp/envy init . ./bin --platform all --pin-sums
 ```
 
 Releases ship archives rather than bare binaries:
@@ -66,8 +66,9 @@ The project is self-bootstrapping from then on. See
 [Starting a Project](/guides/new-project) for the full walkthrough.
 
 `init` writes the `envy.lua` manifest, the `bin/envy` and `bin/envy.bat`
-bootstrap scripts, and a `.luarc.json` for editor support. Commit all of it,
-along with the product wrappers `sync` deploys later.
+bootstrap scripts, and a `.luarc.json` for editor support. `--platform all`
+declares that the bin directory serves macOS, Linux, and Windows. Commit all of
+it, along with the product scripts `envy install` writes later.
 
 ## Where envy keeps its data
 
@@ -89,7 +90,7 @@ cache is always safe. See [The Cache](/concepts/cache).
 
 macOS, Linux, and Windows, on arm64 and x86_64. Windows is a supported target
 rather than a WSL footnote, with its own `bin\envy.bat` bootstrap script and
-`.bat` wrappers.
+native `.exe` product scripts.
 
 ## Private networks and air-gapped machines
 

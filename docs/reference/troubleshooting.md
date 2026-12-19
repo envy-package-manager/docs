@@ -35,6 +35,53 @@ It prints the URL it tried. Work down the list:
 A sums pin identifies one release's checksum file, so it cannot be combined with
 a dynamically resolved version. Add the version or drop the pin.
 
+**`manifest lacks '@envy platforms'`**
+
+```text
+Error: manifest lacks '@envy platforms'; declare the OSs its bin dir serves: '-- @envy platforms "all"' (or "posix", "windows")
+```
+
+`envy install` writes the bin directory under `@envy deploy "true"`, and
+`--sync-only` always does. From envy 0.9.0 it needs to know which OSs the
+directory serves. Add the directive to the manifest header. `"all"` writes both
+flavors from any machine.
+
+**`'@envy platforms "windows"' excludes this host's OS`**
+
+```text
+error: install: '@envy platforms "windows"' excludes this host's OS (darwin); declare "posix" or "all" to work on this project here
+```
+
+The project serves other OSs. Commands that change the project refuse on this
+machine, while listings, reports, and activation still run. Widen the directive
+if this machine should work on the project.
+
+**`unknown '@envy' directive`, `appears twice`, or `malformed '@envy' directive`**
+
+```text
+error: /src/app/envy.lua: unknown '@envy' directive 'cache-locl'
+error: /src/app/envy.lua: '@envy root' appears twice; give it once
+error: /src/app/envy.lua: malformed '@envy' directive (no blank after '--'): '--@envy root "true"'; the form is: -- @envy <key> "<value>"
+```
+
+From envy 0.9.0, the header has one form, read the same way by envy, the
+bootstrap scripts, and the shell hooks. A misspelled key is an error under the
+envy the manifest pins, and a warning under any other. A repeated key and a
+line that starts `@envy` in another form are always errors. The bootstrap
+scripts refuse the last two before they download anything. See
+[the header rules](./manifest.md#envy-header-directives).
+
+**`cache root override must not contain a '..' component`**
+
+`ENVY_CACHE_ROOT` and `--cache-root` must name an absolute path with no `..` in
+it. envy refuses a relative one too, with `must be an absolute path`. Spell the
+path out.
+
+**`cannot determine cache root`**
+
+`HOME` is unset, empty, or relative, so envy has no default cache root. On
+Windows the variable is `LOCALAPPDATA`. Set it, or set `ENVY_CACHE_ROOT`.
+
 **No manifest**
 
 ```text
@@ -132,7 +179,9 @@ remember an excluded submodule hides everything nested in it.
 | `Product 'x' provided by multiple specs: a@r1, b@r1` | Two packages export the same product name. | Remove one, or rename the product in a spec you own. |
 | `Reference 'x' in spec 'y' is ambiguous: a@r1, b@r1` | A weak query matches more than one resolved package. | Narrow the query, or declare the exact identity. |
 | `Product 'x' has no provider` | Nothing in the graph exports it. | Declare the dependency, or fix the product name. |
-| `envy.product: pkg 'x' does not declare product dependency on 'y'` | A phase reached for a product it never declared. | Add it to `DEPENDENCIES` with the right `needed_by`. |
+| `envy.product: pkg 'x' does not declare product dependency on 'y'` | Nothing in the package's dependency closure provides `y`. | Add `{ product = "y" }` to `DEPENDENCIES` with the right `needed_by`. |
+| `'a@r1' provides product 'y', but nothing pkg 'x' depends on reaches it` | A `{{y}}` placeholder or `envy.product` names a product outside the package's closure. | Declare the dependency the message names. |
+| `PACKAGES[1]: platforms: unknown platform 'macos'` | From envy 0.9.0, platform names are checked. | Use `darwin`, `linux`, or `windows`, optionally with `-x86_64` or `-arm64`. |
 | `Unknown setup pair 'x' selected for y@r1` | A manifest entry selects a `SETUP` pair the spec does not define. | Check the spelling against the spec's `SETUP` table. |
 | `Bundle alias 'x' not found in BUNDLES table for spec '...'` | The alias is missing, or declared in a different manifest. | Declare it in the manifest that owns the entry. |
 | `... cycle detected: a@r1 -> b@r1 -> a@r1` | A dependency loop, named end to end. Fetch dependencies can form one too. | Break the loop, usually by lowering a `needed_by`. |
@@ -171,13 +220,26 @@ local HASHES = { ... }
 
 **A phase cannot see a dependency**
 
-`envy.product` and `envy.package` respect `needed_by`. A dependency declared
-`needed_by = "build"` is not available in `FETCH`, by design, because it has not
-been installed yet. Lower the `needed_by` to the earliest phase that needs it.
+`envy.product`, `envy.package`, and `{{name}}` placeholders respect
+`needed_by`. A dependency declared `needed_by = "build"` is not available in
+`FETCH`, by design, because it has not been installed yet. Lower the
+`needed_by` to the earliest phase that needs it.
 
-They also answer from the spec's own `DEPENDENCIES` and nothing further. A
-package you reach only through a dependency of a dependency is refused by name.
-Declare it yourself, and the two entries still name one package.
+From envy 0.9.0, `envy.product` and a placeholder reach any product in the
+package's dependency closure. `envy.package` answers from the spec's own
+`DEPENDENCIES` and nothing further, so a package you reach only through a
+dependency of a dependency is refused by name. Declare it yourself, and the two
+entries still name one package.
+
+**`for the braces themselves write '{{{{x}}}}'`**
+
+```text
+error: local.user@r4 BUILD: pkg 'local.user@r4' does not declare product dependency on 'nope'; for the braces themselves write '{{{{nope}}}}'
+```
+
+From envy 0.9.0, `{{name}}` in a phase string names a product. Text that needs
+literal braces, such as a Go template, writes four: `{{{{.ID}}}}` reaches the
+shell as `{{.ID}}`.
 
 **Everything with options rebuilt after upgrading to envy 0.3.1**
 
@@ -185,6 +247,12 @@ Expected, once. The canonical key spells option names `{["version"]="4.4.0"}`
 where it used to write `{version="4.4.0"}`, so every package carrying options
 names a new cache entry. The old entries stay on disk until you delete the
 cache. A saved full-canonical-key query needs the new spelling too.
+
+**Everything rebuilt after upgrading to envy 0.9.0**
+
+Expected, once. A package's cache key folds in the keys of everything it
+depends on, so every package names a new entry. The old entries stay on disk
+until you delete them. See [Content addressing](/concepts/cache#content-addressing).
 
 **Packages with a `DISPLAY` reinstalled after upgrading to envy 0.6.0**
 
@@ -226,15 +294,6 @@ look at the cache entry directly:
 ls "$(envy package mytool)"
 ```
 
-**`envy.template` errors**
-
-```text
-envy.template: missing value for placeholder 'a'
-envy.template: unmatched '{{' (missing closing '}}')
-```
-
-Both are refusals to guess, not bugs. Every placeholder needs a value.
-
 ## Environment
 
 **A tool is not on `PATH`**
@@ -248,7 +307,7 @@ Work down this list:
    Add '-- @envy deploy "true"' to enable product script deployment
    ```
 
-2. Does the product deploy a script? A product with `script = false` never gets
+2. Does the product get a script? A product with `script = false` never gets
    one, on purpose. Use `envy product <name>`.
 3. Is the [shell hook](/concepts/environment/shell-hooks) installed? Without it,
    nothing adds the bin directory to `PATH`. Call `<tool>` directly, or use
@@ -272,7 +331,7 @@ envy --trace=stderr product 2>&1 | grep manifest_resolved
 ```
 
 A bin directory decides its own project: `../other/bin/cmake` and
-`../other/bin/envy sync` act on `../other`, not on the directory you are
+`../other/bin/envy install` act on `../other`, not on the directory you are
 standing in, because those scripts inject `--project`. To force a different
 answer, pass `--project <dir>` yourself, or `--subproject` for the nearest
 manifest to the current directory. See
@@ -281,8 +340,8 @@ manifest to the current directory. See
 **`run: exec failed: No such file or directory`**
 
 `envy run` did not find that program. It prepends the project's bin directory to
-`PATH` and execs, so this means the name is not deployed and not on the ambient
-`PATH` either.
+`PATH` and execs, so this means the name has no product script and is not on
+the ambient `PATH` either.
 
 **A package's variables are missing in my shell**
 
@@ -305,20 +364,76 @@ project changed keep their project values. Start a new shell.
 The activation state in your environment came from an envy with a different
 state format. Start a new shell.
 
-**A wrapper script points at the wrong thing**
+## Bin directory
 
-Run `envy deploy`. Scripts are regenerated from the current manifest. A script
-you [took ownership of](/concepts/environment/product-scripts#taking-ownership-of-a-name)
-is never touched, which is exactly the situation where a stale one can persist.
+**A product script is missing or points at the wrong thing**
+
+Run `envy install --sync-only`. It restamps the bin directory from the current
+manifest without installing anything. Product scripts name a product, not a
+path, so a stale one is rare. A missing one usually means `@envy deploy "true"`
+is absent.
+
+**`replaced ..., which envy did not write`**
+
+```text
+warning: deploy: replaced /home/you/proj/bin/lint, which envy did not write: the name is a product's
+```
+
+From envy 0.9.0, every product name is a path envy owns, and a hand-written
+file there is replaced. To put your own logic behind a name, declare it in
+[`COMMANDS`](/concepts/environment/commands) and commit the manifest instead
+of the file.
+
+**`COMMANDS[...]` errors at load**
+
+```text
+error: /home/you/proj/envy.lua: COMMANDS["lint"] has unknown field 'bogus'; fields are cwd, env, install, platforms and run
+error: /home/you/proj/envy.lua: COMMANDS["fmt"].platforms: unknown platform 'Windows'; one is darwin, linux or windows, optionally with -x86_64 or -arm64
+error: /home/you/proj/envy.lua: COMMANDS["lint"] runs '{{ruff}}', which no package provides
+```
+
+envy checks every command when the manifest loads, and a whole `envy install`
+checks that each product a command names exists on some platform. Fix the field
+or the name the message points at. See
+[Project Commands](/concepts/environment/commands).
+
+**`COMMANDS["x"] is a command, not a product`**
+
+```text
+error: product: no package on this host provides 'hi'; COMMANDS["hi"] is a command, not a product: run it with envy bin hi -- <args>
+```
+
+`envy product` and `envy bin --product` answer for products only. Run the
+command with `envy bin <name>`, or call `bin/<name>`.
+
+**`'x' is neither a command nor a product on this host`**
+
+```text
+error: bin: 'nothing' is neither a command nor a product on this host
+```
+
+No package this machine installs provides the name, and `COMMANDS` does not
+declare it. Check the spelling, and check the providing entry's `platforms`.
 
 ## Output
 
-**`envy sync` printed nothing at all**
+**`envy install` printed nothing at all**
 
 It worked. Since envy 0.4.2 a package only gets a line when it did something, so
 a run that found everything cached and copied nothing has nothing to report. Use
 `--verbose` to see the decision behind each package anyway, and see [a run with
 no work is silent](./observability.md#a-run-with-no-work-is-silent).
+
+**`install: waiting for another envy installing ...`**
+
+```text
+install: waiting for another envy installing /home/you/proj/envy.lua
+```
+
+From envy 0.9.0, one `envy install` of a project runs at a time. Another
+terminal, an IDE, or a [command](/concepts/environment/commands) that installs
+before it runs is installing the same manifest, and this one starts when it
+finishes.
 
 **A CI log and my terminal disagree about which packages ran**
 
@@ -348,7 +463,7 @@ envy cache            # what is using space
 ```
 
 Deleting a whole cache entry directory is safe. envy re-creates what it needs on
-the next `sync`, and nothing outside the cache points into it except through
+the next `install`, and nothing outside the cache points into it except through
 `envy product`.
 
 **Moving the cache**
@@ -361,8 +476,9 @@ only saves re-downloading.
 **`envy shell` says the hook file is missing**
 
 Hooks live only in the user-wide cache. A project on its own tree
-(`@envy cache-local`, or `envy cache --local`) writes none, by design. Run any
-envy command in a project on the user-wide cache, or set `ENVY_CACHE_ROOT`.
+(`@envy cache-local`, or `envy cache --local`) writes none, by design. Run
+`envy shell <shell>` outside any local-cache project, which writes the hooks,
+or set `ENVY_CACHE_ROOT`.
 `envy cache --user-wide-root` prints the tree the hook would live in. If an
 older envy left a `shell/` directory inside the project, `envy shell` names it so
 you can delete it. See
@@ -385,36 +501,78 @@ workspace path.
 
 ## Windows
 
-**`bin\envy.bat` is missing, or points at an old version**
+**`bin\envy.bat` or a product's `.exe` is missing**
 
-The bootstrap scripts are per platform, and a plain `sync` restamps only the host
-flavor. Whoever last bumped the pin on macOS or Linux left the `.bat` behind. Fix
-it from any machine:
+The bin directory holds the Windows files only under `@envy platforms
+"windows"` or `"all"`. Every machine that runs `envy install` writes every
+declared OS's files, so a project that declares `"all"` keeps them current from
+macOS and Linux too. Declare it, then restamp from any machine:
 
 ```shell-session
-$ envy sync --platform all
+$ envy install --sync-only
 Updated bootstrap script
 ```
 
-Same for wrappers. `bin\cmake.bat` only exists if someone ran
-`--platform windows` or `--platform all`. See
-[Product Scripts](/concepts/environment/product-scripts#the-windows-twin).
+If the files exist on the machine that wrote them but not in a Windows clone,
+git is ignoring them. See below.
 
-**Every deploy reports scripts as updated, and Git shows the whole bin directory
-as modified**
+**`git ignores bin/x.exe`**
 
-Git line-ending conversion. envy writes CRLF for `.bat` and LF for everything
-else, `core.autocrlf` rewrites the POSIX scripts to CRLF on checkout, and envy
-writes them back:
+```text
+warning: deploy: git ignores bin/hello.exe, so commits leave Windows checkouts without it; add '!bin/*.exe' to .gitignore
+```
+
+C and C++ projects often ignore `*.exe`, which also hides the product scripts.
+Add the exception the message names, and keep the files binary in
+`.gitattributes` with `bin/*.exe -text` or `bin/** -text`.
+
+**`hi.bat no longer runs: hi.exe runs first`**
+
+```text
+warning: deploy: C:\proj\bin\hi.bat no longer runs: hi.exe runs first; give its work to COMMANDS["hi"]
+```
+
+A product script on Windows is a small `<name>.exe`, and Windows runs it ahead
+of a hand-written `<name>.bat` or `<name>.cmd` beside it. envy leaves your file
+alone but it stops running. Move its work into a
+[`COMMANDS`](/concepts/environment/commands) entry, then delete the file.
+
+**`cannot create symbolic link`**
+
+```text
+error: local.linky@r0: cannot create symbolic link tool/bin/alias -> real: this Windows account may not create symbolic links. envy keeps a payload's symlinks as symlinks, so turn on Developer Mode (Settings > System > For developers) or run envy from an elevated prompt, then run it again.
+```
+
+From envy 0.9.0, a package's symlinks stay symlinks on every platform, for an
+archive and a git checkout alike. A standard Windows account needs Developer
+Mode to create one. Turn it on, or run envy from an elevated prompt. A package
+with no symlinks installs either way.
+
+The same error can name a volume instead of the account:
+
+```text
+error: local.linky@r0: cannot create symbolic link tool/bin/alias -> real: E:\envy\packages\...\pkg is on a volume without symbolic links (FAT, exFAT, some network shares). envy keeps a payload's symlinks as symlinks, so write it to a volume that has them (the cache moves with --cache-root or ENVY_CACHE_ROOT), then run it again.
+```
+
+Move the cache root to an NTFS volume with `ENVY_CACHE_ROOT`. A depot does not
+help here, since its archive holds the same link.
+
+**Every install reports scripts as updated, and Git shows the whole bin
+directory as modified**
+
+Git line-ending conversion. envy writes CRLF for `envy.bat` and LF for every
+POSIX script, `core.autocrlf` rewrites the POSIX scripts to CRLF on checkout,
+and envy writes them back:
 
 ```shell-session
-$ envy deploy --platform all
+$ envy install --sync-only
 deploy: 8 product script(s) (0 created, 1 updated, 7 unchanged, 0 removed)
 ```
 
-Turn conversion off for the directory with `bin/** -text` in `.gitattributes`.
-`*.bat eol=crlf` is compatible with what envy writes. See
-[Line endings and file modes](/concepts/environment/product-scripts#line-endings-and-file-modes).
+Turn conversion off for the directory with `bin/** -text` in `.gitattributes`,
+which also keeps the `.exe` files binary. `*.bat eol=crlf` is compatible with
+what envy writes. See
+[Product Scripts](/concepts/environment/product-scripts).
 
 **The shell hook does nothing in PowerShell**
 
@@ -422,7 +580,7 @@ Three checks, in order. `$PROFILE` exists and contains the dot-source line that
 `envy shell powershell` prints. Your execution policy allows running your own
 profile, `RemoteSigned` being enough. And you are in PowerShell rather than
 `cmd.exe`, which has no hook at all. In `cmd`, call `bin\envy.bat` and
-`bin\<tool>.bat` directly, or run `bin\envy activate cmd` (envy 0.8.0+).
+`bin\<tool>` directly, or run `bin\envy activate cmd` (envy 0.8.0+).
 
 **A spec's script works in my terminal and fails in envy**
 
@@ -488,8 +646,8 @@ Something in it does not match the package, and envy repairs the whole directory
 rather than reconciling it. Find out what by hashing it:
 
 ```bash
-envy hash --tree third_party/nanocobs     # before a sync
-envy sync
+envy hash --tree third_party/nanocobs     # before an install
+envy install
 envy hash --tree third_party/nanocobs     # after
 ```
 
@@ -518,10 +676,10 @@ the inner one. Give at least one of them an explicit path.
 **A vendored tree reappears after I deleted it**
 
 That is the repair working. envy copies a missing destination back on the next
-`install` or `sync`. To stop vendoring a package, remove its `vendor` key, then
+`install`. To stop vendoring a package, remove its `vendor` key, then
 delete the directory. envy never prunes a destination it no longer writes.
 
-**A vendored tree is missing or wrong, and I do not want to run a whole sync**
+**A vendored tree is missing or wrong, and I do not want to run a whole install**
 
 ```bash
 envy vendor nanocobs
@@ -562,7 +720,7 @@ envy -q package cmake    # .../envy.cmake@r0/darwin-arm64-blake3-49a9b26.../pkg
 grep 49a9b26 packages.txt      # is that artifact published?
 ```
 
-Options, a spec revision, or a weak dependency changed since the export. See
+Options, a spec revision, or a dependency changed since the export. See
 [Verify and debug](../guides/package-depots.md#verify-and-debug).
 
 **A depot warning, then a normal build**
@@ -572,7 +730,8 @@ warning: depot: failed to fetch manifest https://depot.invalid/packages.txt: cur
 ```
 
 Expected behavior. A depot is an accelerator, so an unreachable one warns and
-falls back to source. The same happens on a download failure or a hash mismatch.
+falls back to source. The same happens on a download failure, a hash mismatch,
+or a corrupt archive. A failed import leaves nothing in the cache.
 
 **Publishing keeps republishing the same artifacts**
 

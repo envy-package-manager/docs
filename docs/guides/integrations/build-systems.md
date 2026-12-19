@@ -52,8 +52,8 @@ Two things to know about that output:
   stderr, so JSON on stdout parses either way. `-q` keeps them out of your build
   log. A cache hit prints nothing.
 - **`--json` does not install.** It computes where each product will be from the
-  resolved graph. Run [`sync`](../../reference/cli/sync.md) before a build that
-  needs the files, which the [wrapper-script pattern](#one-wrapper-instead-of-two-steps)
+  resolved graph. Run [`envy install`](../../reference/cli/install.md) before a
+  build that needs the files, which a [build entry point](#a-build-entry-point)
   below does for you.
 
 ## CMake
@@ -99,7 +99,7 @@ $ ./bin/ninja -C out
 [2/2] Linking CXX executable tests
 ```
 
-On Windows the same commands are `bin\cmake.bat` and `bin\ninja.bat`.
+On Windows the same commands are `bin\cmake` and `bin\ninja`.
 
 ### Products that are not programs
 
@@ -196,7 +196,7 @@ inside the project to be a build input at all.
 
 [Vendoring](/concepts/vendoring) is the answer. The manifest asks for a package's
 files to be copied into the project tree, and envy keeps the copy matching the
-package on every `sync`:
+package on every `envy install`:
 
 ```lua title="envy.lua"
 VENDOR_ROOT = "third_party"
@@ -223,7 +223,7 @@ Two things to decide once:
   part of the package.
 - **Whether to commit the tree.** Commit it when a build has to work without
   running envy first, which is the usual reason for wanting vendoring at all.
-  Ignore it when everyone runs `envy sync` before building. A committed tree that
+  Ignore it when everyone runs `envy install` before building. A committed tree that
   matches its package is adopted rather than recopied, so it does not churn in
   diffs.
 
@@ -234,26 +234,39 @@ symbols:
 VENDOR = { "include/**", "src/**", "LICENSE" }
 ```
 
-## One wrapper instead of two steps
+## A build entry point
 
 The patterns above assume packages are installed. Rather than asking everyone to
-remember that, put it in a committed wrapper next to the envy bootstrap script:
+remember that, declare [commands](/concepts/environment/commands) in the root
+manifest. Each gets an entry in the bin directory, like a product, and
+`install = true` runs `envy install` before the tool starts:
 
-```bash title="bin/build"
-#!/usr/bin/env bash
-set -euo pipefail
-root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-"$root/bin/envy" install
-exec "$(./bin/envy -q product ninja)" -C "$root/out" "$@"
+```lua title="envy.lua"
+COMMANDS = {
+  cmake = { install = true },
+  build = { install = true, run = { "{{ninja}}", "-C", envy.PROJECT_ROOT .. "/out" } },
+}
 ```
 
-`install` rather than `sync`: this wrapper reaches its tools through
-`envy product`, so it needs the packages and not the bin directory, and a build
-that rewrites committed files would show up in everyone's `git status`. It is
-fast when everything is cached, so paying it on every build is cheaper than
-debugging a stale one. Ship a `bin/build.bat` alongside it for Windows. envy
-will not touch either file, because it only manages scripts carrying its own
-marker. See [Product Scripts](/concepts/environment/product-scripts#taking-ownership-of-a-name).
+`cmake` has no `run`, so it runs the cmake product. Before that, the install
+brings the whole project up to date. A configure on a fresh clone therefore
+installs every package first, including the ones the configure looks for.
+`build` runs ninja with the caller's arguments appended, so `build tests` builds
+one target. The
+install is fast when everything is cached, so paying it on every build is
+cheaper than debugging a stale one. Requires envy 0.9.0.
+
+## Build systems inside a spec
+
+A spec that builds from source runs its own build system in a phase. In a
+project with `@envy deploy "true"`, a phase has the bin directory on `PATH`,
+behind the `ENV` of the packages it depends on. A Makefile or CMake script that
+calls `ninja` by bare name gets the ninja the spec depends on.
+
+A build that records where it found a tool, as CMake does for its make program,
+would record the bin directory. Hand such a build the path with a placeholder
+instead, `-DCMAKE_MAKE_PROGRAM={{ninja}}`. See
+[Writing a Spec](../writing-a-spec.md).
 
 ## On Windows
 
@@ -296,17 +309,9 @@ escape, convert once at ingestion time:
 string(REPLACE "\\" "/" cmake_path "${raw_path}")
 ```
 
-If you ship the wrapper-script pattern above, ship a `.bat` twin next to it:
-
-```batch title="bin\build.bat"
-@echo off
-call "%~dp0envy.bat" sync || exit /b %ERRORLEVEL%
-for /f "delims=" %%i in ('call "%~dp0envy.bat" -q product ninja') do set "NINJA=%%i"
-call "%NINJA%" -C "%~dp0..\out" %*
-exit /b %ERRORLEVEL%
-```
-
-envy leaves both alone, since neither carries the `envy-managed` marker.
+Product scripts and commands are `.exe` files on Windows, so Ninja,
+`CreateProcess`, and cmd find `cmake` or `build` by bare name. A build step needs
+no `call` and no `.bat` lookup to run one.
 
 ## Rules
 
@@ -325,6 +330,7 @@ envy leaves both alone, since neither carries the `envy-managed` marker.
 ## See also
 
 - [`envy product`](../../reference/cli/product.md) and [`envy package`](../../reference/cli/package.md)
-- [Product Scripts](/concepts/environment/product-scripts) for the `bin/` wrappers
-- [`envy run`](../../reference/cli/run.md) for running a tool with no wrapper deployed
+- [Product Scripts](/concepts/environment/product-scripts) for the bin directory
+- [Project Commands](/concepts/environment/commands) for build entry points
+- [`envy run`](../../reference/cli/run.md) for running a tool with no product script
 - [Vendoring](/concepts/vendoring) for builds that need their inputs in the tree

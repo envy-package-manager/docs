@@ -34,6 +34,11 @@ already went straight into `pkg/`, which is the usual case for a spec with no
 `BUILD` and no `STAGE` function, envy marks the entry complete. Otherwise it
 renames the staged tree into place.
 
+From envy 0.9.0, envy keeps a populated `pkg/` only when this run could have
+written it: extraction straight into `pkg/`, or a `BUILD`, which is handed
+`install_dir`. Anything else there gives way to the staged tree, so stray files
+never become the package.
+
 ### string
 
 ```lua
@@ -115,7 +120,8 @@ is not a package. See [user-managed](./user-managed.md).
 
 Same rule as `BUILD`. A returned string runs as a shell script with the working
 directory set to `work/stage/`. Returning anything other than nil or a string is
-an error.
+an error. A string `INSTALL`, returned or not, names products as `{{name}}`. See
+[Naming products in scripts](./products.md#naming-products-in-scripts).
 
 ## `EXPORTABLE`
 

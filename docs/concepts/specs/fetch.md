@@ -341,6 +341,27 @@ spec fetches. See [Reproducibility](../reproducibility.md#known-limits).
 To check a repository's submodules before writing the spec, run
 [`envy fetch --submodules`](../../reference/cli/fetch.md#to-check-a-repositorys-submodules-before-pinning-it).
 
+## Symlinks
+
+A payload's symbolic links stay symbolic links on every platform, whether they
+come from an archive or a git checkout. envy checks git links out as links
+whatever the host's git configuration says. From envy 0.9.0, on Windows envy
+makes each link a file link or a directory link to match its target once the
+whole tree is out. A link to nothing becomes a file link, as Git for Windows
+makes it.
+
+Windows lets an account create symbolic links only under Developer Mode or from
+an elevated prompt. Without that right, a package whose payload holds a link
+fails before envy writes the link, naming the package, the link, and the fix:
+
+```text
+error: acme.tool@r0: cannot create symbolic link lib/libfoo.so -> libfoo.so.1: this Windows account may not create symbolic links. envy keeps a payload's symlinks as symlinks, so turn on Developer Mode (Settings > System > For developers) or run envy from an elevated prompt, then run it again.
+```
+
+A cache on a volume without links, such as FAT, exFAT, or some network shares,
+fails the same way, and the error says to move the cache with `--cache-root` or
+`ENVY_CACHE_ROOT`. A payload with no links installs anywhere.
+
 ## Supported transports
 
 `https`, `http`, `ftp`, `ftps`, `s3://bucket/key` using ambient AWS credentials,

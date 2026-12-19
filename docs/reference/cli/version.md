@@ -59,8 +59,30 @@ binary's version into the new manifest.
 envy version 2>&1 | tee /tmp/envy-version.txt
 ```
 
-The third-party component list, covering libgit2, libcurl, libarchive, Lua, zstd,
-and the rest, is what turns "download failed" into a diagnosable report.
+The third-party component list, covering libgit2, libcurl, mbedTLS, libarchive,
+Lua, zstd, aws-c-s3, and the rest, is what turns "download failed" into a
+diagnosable report. For example, envy 0.9.0 on macOS prints:
+
+```text
+envy version 0.9.0 (/Users/you/Library/Caches/envy/envy/0.9.0/envy)
+Third-party component versions:
+  libgit2: 1.9.7
+  libcurl: 8.7.1 (zlib)
+  libssh2: 1.11.1
+  mbedTLS: Mbed TLS 3.6.8
+  libarchive: libarchive 3.8.11 zlib/1.4 liblzma/5.8.4 bz2lib/1.0.8 libzstd/1.5.7 CommonCrypto/system libb2/bundled
+  Lua: Lua 5.4.9
+  Sol2: 3.5.0 (c1f95a7)
+  BLAKE3: 1.8.5
+  zlib: 1.4
+  bzip2: 1.0.8, 13-Jul-2019
+  zstd: 1.5.7
+  liblzma: 5.8.4
+  aws-c-s3: 0.13.7
+  nanosemver: 0.5.0
+  picojson: 1.3.0
+  tomlc17: R261116
+```
 
 ### To produce a compliance artifact
 
@@ -75,7 +97,7 @@ binary rather than from a hand-maintained list.
 
 ```bash
 envy version 2>&1 | grep -i curl
-#   libcurl: 8.11.0 (zstd, brotli, zlib)
+#   libcurl: 8.7.1 (zlib)
 ```
 
 Windows builds report `HTTP: WinINet (system)` instead. They use the OS stack, so

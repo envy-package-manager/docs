@@ -24,10 +24,11 @@ Four tiers, all visible in one file:
 
 ```lua title="envy.lua"
 -- @envy schema "1"
--- @envy version "0.2.0"                                          -- 1
+-- @envy version "0.9.0"                                          -- 1
 -- @envy sha256sums "a17e9c4fbb2d1e07c5a9f0d3e8b47c61f2a09d5e4c3b8a7f6e5d4c3b2a1908f7e"
 -- @envy mirror "https://envy-mirror.acme.example"
 -- @envy bin "bin"
+-- @envy platforms "all"
 -- @envy deploy "true"
 
 BUNDLES = {
@@ -104,8 +105,9 @@ envy looks for the release in the project's own cache tree first, then the
 user-wide tree, and downloads it from the [mirror](#mirrors) into a temporary
 directory only if neither has it. If the manifest pins `@envy sha256sums`, a
 downloaded archive is verified before it is unpacked, on the terms described
-[above](#envy-verifies-itself). The new binary installs itself into the cache,
-so the next run finds it instead of downloading it again.
+[above](#envy-verifies-itself). The new binary installs itself into the cache
+and the temporary directory is deleted, so the next run finds it instead of
+downloading it again.
 
 The hand-off happens once: the child knows it is the result of a re-exec and
 does not check the pin again, so there is no loop. The child also gets your
@@ -117,9 +119,9 @@ envy does not re-exec at all when the manifest has no `@envy version`, when the
 version already matches, when the running binary is a development build
 (`0.0.0`, built from a working tree, so its version says nothing about what it
 supports), or when `ENVY_NO_REEXEC` is set. That variable is for debugging. It
-makes the binary you typed do the work, which is also the only way a `deploy`
-can stamp scripts from a version the manifest does not pin. envy warns when that
-happens.
+makes the binary you typed do the work, which is also the only way
+`envy install` can stamp scripts from a version the manifest does not pin. envy
+warns when that happens.
 
 One case is an error rather than a hand-off. A manifest that resolves a
 [project-local cache](./cache.md), through `@envy cache-local`, `cache-mode`,
@@ -174,9 +176,9 @@ artifact each spec picks for the host, and each of those is hashed.
 
 Two things to keep in the checklist for a cross-platform repo:
 
-- Commit the Windows bootstrap and wrappers, not just the POSIX ones. Run
-  `envy sync --platform all` so both flavors exist even if nobody on the team
-  uses Windows today.
+- Commit the Windows bootstrap and product scripts, not just the POSIX ones.
+  Declare `@envy platforms "all"` so every `envy install` writes both flavors,
+  even if nobody on the team uses Windows today.
 - Cover each platform in CI. A spec's Windows branch is only proven by a Windows
   runner, and a per-platform hash table is only proven where it is used.
 
@@ -188,9 +190,9 @@ qualifier.
 - **Verification is opt-in per artifact.** A `FETCH` with no `sha256` is a
   reproducibility hole, and a performance one: an unverified download is
   re-fetched on every attempt rather than trusted from cache.
-- **Spec contents are not part of the cache key.** An entry is named by identity
-  plus options, so editing a spec in place, changing its URL or its build, reuses
-  the existing package. Bump the spec revision, `@r0` to `@r1`, when behavior
+- **Spec contents are not part of the cache key.** An entry is named by identity,
+  options, and its dependencies' keys, so editing a spec in place, changing its
+  URL or its build, reuses the existing package. Bump the spec revision, `@r0` to `@r1`, when behavior
   changes. That is what revisions are for. The same goes for a spec's
   [`ENV`](./environment/package-env.md): its dependents build with it, but
   editing it rebuilds nothing.
@@ -199,7 +201,8 @@ qualifier.
   envy does not own. envy guarantees the ordering and the idempotence check, not
   the resulting version.
 - **Depots guarantee equivalent inputs, not bit-identical rebuilds.** A depot hit
-  means an artifact was built from the same identity, options, and platform. If
+  means an artifact was built from the same identity, options, platform, and
+  dependencies. If
   you need to prove a build reproduces, run it with
   [`--ignore-depot`](../reference/cli/index.md#global-flags) and compare, and use
   [`merge-depot --strict`](../reference/cli/merge-depot.md) in publishing so a
@@ -209,7 +212,10 @@ qualifier.
   not. envy does remove a shell's [activation](./environment/package-env.md#activation-never-reaches-a-build)
   before it runs a verb (envy 0.6.0+), so building from an activated shell is the
   same as building from a plain one. `envy run` and the shell hook pass your own
-  variables through.
+  variables through. From envy 0.9.0, a build also finds the project's product
+  scripts on `PATH` under `@envy deploy`, so a Makefile's bare `cmake` runs the
+  pinned one. A build that records where it found a tool records the bin
+  directory, so hand such a build a path with a `{{cmake}}` placeholder instead.
 
 ## A checklist for teams
 

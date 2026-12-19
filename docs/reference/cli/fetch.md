@@ -8,7 +8,7 @@ title: envy fetch
 Download one resource the way a spec's [`FETCH`](/concepts/specs/fetch) verb
 would: same transports, same TLS handling, same credentials, same progress bar.
 Use it to prove a URL works before wiring it into a spec. A vendor CDN that
-needs a redirect follow, or a wrong S3 prefix, shows up here rather than mid-sync.
+needs a redirect follow, or a wrong S3 prefix, shows up here rather than mid-install.
 
 ## Usage
 

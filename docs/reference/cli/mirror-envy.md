@@ -30,7 +30,7 @@ envy mirror-envy <version> <destination> [--from=<url>]
 
 | Argument or flag | Meaning |
 | --- | --- |
-| `version` | Release to mirror, for example `0.2.0`. Required, and validated before any network access. |
+| `version` | Release to mirror, as `MAJOR.MINOR.PATCH`, for example `0.2.0`. Required, and validated before any network access. |
 | `destination` | A local directory or an `s3://bucket/prefix`. Required. Anything else, such as git, ssh, or http, is rejected up front. |
 | `--from <url>` | Source mirror to read the release from. Defaults to envy's GitHub releases. Use it to chain mirrors, for example seeding a regional copy from a central one. |
 

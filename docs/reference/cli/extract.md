@@ -54,6 +54,19 @@ Selector rules:
 - Matching is case-sensitive on every platform, including Windows.
 - A selected hard link needs its target selected too.
 
+## Symlinks
+
+envy recreates an archive's symlinks as symlinks on every platform. It never
+writes a stand-in file, and it never drops one. From envy 0.9.0, an entry that
+sits beneath one of the archive's own symlinks is refused before any directory
+is made through the link, so an archive cannot write outside the destination
+that way.
+
+On Windows a symlink needs an account that may create one: Developer Mode on
+(Settings > System > For developers), or an elevated prompt. Without it,
+`extract` fails naming the link and the fix. A destination on a volume without
+links, such as FAT, exFAT, or some network shares, fails the same way.
+
 ## Progress
 
 The progress row counts files. When the archive states its contents without

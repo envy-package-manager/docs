@@ -19,24 +19,17 @@ end
 STAGE = { strip = 1 }
 
 -- Google publishes no brotli binaries, so this builds one. Naming cmake and
--- ninja as products is what installs them ahead of BUILD and what makes
--- envy.product legal inside it. CMAKE_MAKE_PROGRAM is passed explicitly for
--- the same reason every path here is: nothing may come from PATH.
+-- ninja as products installs them ahead of BUILD and lets its script name them
+-- as {{cmake}} and {{ninja}}. CMAKE_MAKE_PROGRAM takes ninja's path, so the
+-- build records the pinned ninja rather than whatever PATH holds.
 DEPENDENCIES = { { product = "cmake" }, { product = "ninja" } }
 
-BUILD = function(install_dir, stage_dir, fetch_dir, tmp_dir, opts)
-  return envy.template([[
-{{cmake}} -G Ninja -S . -B out -DCMAKE_BUILD_TYPE=Release -DCMAKE_MAKE_PROGRAM={{ninja}} -DCMAKE_INSTALL_PREFIX={{prefix}}
-{{ninja}} -C out
-]], {
-    cmake = envy.product("cmake"),
-    ninja = envy.product("ninja"),
-    prefix = install_dir,
-  })
+BUILD = function(install_dir)
+  return "{{cmake}} -G Ninja -S . -B out -DCMAKE_BUILD_TYPE=Release" ..
+      " -DCMAKE_MAKE_PROGRAM={{ninja}} -DCMAKE_INSTALL_PREFIX=" .. install_dir .. "\n" ..
+      "{{ninja}} -C out\n"
 end
 
-INSTALL = function(install_dir, stage_dir, fetch_dir, tmp_dir, opts)
-  return envy.template("{{ninja}} -C out install", { ninja = envy.product("ninja") })
-end
+INSTALL = "{{ninja}} -C out install"
 
 PRODUCTS = { brotli = "bin/brotli" .. envy.EXE_EXT }

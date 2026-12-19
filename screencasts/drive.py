@@ -377,7 +377,7 @@ def main() -> int:
             subprocess.run(cmd, shell=True, check=False)
         return 0
 
-    # Setup is minutes of downloading and syncing. record.sh runs it before
+    # Setup is minutes of downloading and installing. record.sh runs it before
     # asciinema starts, so it does not become dead air at the head of the cast.
     if not args.no_setup:
         for cmd in scene.setup:

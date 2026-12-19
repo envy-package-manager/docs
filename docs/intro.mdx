@@ -62,7 +62,7 @@ in, so there is nothing to install and no daemon to run. The committed bootstrap
 script downloads the build your project pins.
 
 An optional [package depot](/concepts/depots) lets CI publish prebuilt artifacts
-that everyone else's `sync` downloads instead of building. An accelerator you can
+that everyone else's `envy install` downloads instead of building. An accelerator you can
 add, never a requirement.
 
 ## See it work
@@ -235,10 +235,10 @@ everything on this site.
 
 ## Conventions
 
-Examples call tools by bare name, `envy sync` and `cmake --version`, assuming the
-[shell hook](/getting-started/shell-integration) is installed. Without it, prefix
-the project's bin directory: `./bin/envy sync`, or `bin\envy.bat sync` on
-Windows. Snippets are POSIX for brevity, and every command behaves the same on
+Examples call tools by bare name, `envy install` and `cmake --version`, assuming
+the [shell hook](/getting-started/shell-integration) is installed. Without it,
+prefix the project's bin directory: `./bin/envy install`, or
+`bin\envy.bat install` on Windows. Snippets are POSIX for brevity, and every command behaves the same on
 Windows.
 
 ## Where to go

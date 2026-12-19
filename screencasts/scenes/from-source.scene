@@ -1,6 +1,6 @@
 -- No prebuilt brotli exists for any platform, so the spec builds one. It needs
 -- cmake and ninja, which are not installed either, and says so in one line.
--- No `envy install` either: setup already deployed bin/, the way a clone of a
+-- No `envy install` either: setup already stamped bin/, the way a clone of a
 -- real repo arrives, so the first brotli --version builds everything on demand.
 !home /tmp/envy-screencast/home
 !cols 96

@@ -10,6 +10,7 @@ demo_project "$DEMO_HOME/work/blinky" <<LUA
 -- @envy version "$ENVY_VERSION"
 -- @envy schema "1"
 -- @envy bin "bin"
+-- @envy platforms "all"
 -- @envy deploy "true"
 -- @envy root "true"
 

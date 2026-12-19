@@ -21,7 +21,7 @@ DEPENDENCIES = { { product = "cmake", needed_by = "build" } }
 
 While cmake installs, this package downloads and unpacks its own sources. Only
 `BUILD` blocks. On a cold cache with a wide manifest, that overlap is most of why
-`envy sync` is fast.
+`envy install` is fast.
 
 Now consider a spec whose `FETCH` shells out to a tool, because the artifact is
 behind a registry CLI. The tool has to exist earlier:
@@ -31,11 +31,9 @@ DEPENDENCIES = { { spec = "tools.jfrog-cli@r1", product = "jf",
                    source = "tools.jfrog-cli.lua", needed_by = "fetch" } }
 
 FETCH = function(tmp_dir, opts)
-  envy.run(envy.template("{{jf}} rt download --flat '{{path}}' '{{dest}}'", {
-    jf = envy.product("jf"),
-    path = "toolchains/gcc-" .. opts.version .. ".tar.zst",
-    dest = envy.path.join(tmp_dir, "gcc.tar.zst"),
-  }))
+  local dest = envy.path.join(tmp_dir, "gcc.tar.zst")
+  envy.run("{{jf}} rt download --flat 'toolchains/gcc-" .. opts.version ..
+           ".tar.zst' '" .. dest .. "'")
   envy.commit_fetch({ filename = "gcc.tar.zst", sha256 = hashes[opts.version] })
 end
 ```
@@ -62,11 +60,11 @@ Leaving `needed_by` off means `build`, which is right for the common case and
 wrong in exactly one situation: a verb *earlier* than `BUILD` that uses the
 dependency. Most often that is `FETCH`.
 
-Getting it wrong is not a race, it is a clear error. `envy.product` and
-`envy.package` check the gate before answering:
+Getting it wrong is not a race, it is a clear error. `{{name}}`,
+`envy.product` and `envy.package` check the gate before answering:
 
 ```
-envy.product: product 'jf' needed_by 'build' but accessed during 'fetch'
+envy.run: product 'jf' needed_by 'build' but accessed during 'fetch'
 ```
 
 So the failure mode is a message naming both phases, not a package that
@@ -106,7 +104,7 @@ that reason.
 `needed_by` phase for every edge:
 
 ```bash
-envy --trace=file:/tmp/sync.jsonl sync
+envy --trace=file:/tmp/install.jsonl install
 ```
 
 See [Logging & Tracing](../../reference/observability.md).

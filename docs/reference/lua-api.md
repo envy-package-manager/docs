@@ -14,7 +14,7 @@ Your editor has all of this as hover documentation. See
 
 | Function | Manifest and spec top level | Phase functions | Notes |
 | --- | --- | --- | --- |
-| constants, `path.*`, `template`, `extend`, logging | yes | yes | pure |
+| constants, `path.*`, `extend`, logging | yes | yes | pure. `path.trim` requires envy 0.9.0. |
 | `abspath`, `loadenv` | yes | yes | resolves against the calling file |
 | `subproject` | manifest top level only | no | not installed in specs or `envy lua`. Requires envy 0.7.0. |
 | `loadenv_bundle` | manifest top level only | no | materializes the bundle first. Requires envy 0.4.6. |
@@ -24,7 +24,7 @@ Your editor has all of this as hover documentation. See
 | `fetch` | no | `FETCH` only | |
 | `commit_fetch` | no | `FETCH` only | needs the cache lock |
 | `verify_hash` | yes | yes | |
-| `package`, `product`, `product_command`, `loadenv_spec` | no | yes | subject to `needed_by`. `product_command` requires envy 0.8.0. |
+| `package`, `product`, `loadenv_spec` | no | yes | subject to `needed_by` |
 | `options` | in an `OPTIONS` function | no | |
 
 Calling a phase-only function too early is an error, not undefined behavior:
@@ -99,32 +99,7 @@ stdout, because [callers parse it](./observability.md#stdout-is-a-contract).
 To label the package's own progress rows rather than log a line, set
 [`DISPLAY`](./spec-globals.md#display) instead.
 
-## Strings and tables
-
-### `envy.template(str, values)`
-
-Replaces `{{key}}` placeholders. Surrounding whitespace in a placeholder is
-ignored, so `{{ jf }}` and `{{jf}}` are the same key.
-
-```lua
-BUILD = function(install_dir, stage_dir, fetch_dir, tmp_dir, opts)
-  envy.run(envy.template("{{ cmake }} --build . --parallel -j {{ jobs }}", {
-    cmake = envy.product("cmake"),
-    jobs = opts.jobs or 4,
-  }))
-end
-```
-
-`envy.product` only works inside a phase function, so build the string there
-rather than at the spec's top level.
-
-Three things are errors rather than silent surprises: a placeholder with no value,
-an unmatched `{{` or `}}`, and a placeholder name that is not an identifier.
-
-```text
-envy.template: missing value for placeholder 'a'
-envy.template: unmatched '{{' (missing closing '}}')
-```
+## Tables
 
 ### `envy.extend(target, ...)`
 
@@ -139,6 +114,7 @@ envy.extend(args, extra_flags, { "--verbose" })
 
 ```lua
 envy.path.join(...)          -- platform separator
+envy.path.trim(path)         -- "/x/y/" becomes "/x/y"
 envy.path.basename(path)     -- "z.tar.gz"
 envy.path.dirname(path)      -- "/x/y"
 envy.path.stem(path)         -- "z.tar", one extension is removed
@@ -149,6 +125,18 @@ envy.abspath(relative_path)  -- absolute, anchored at the calling file
 `join` uses the platform separator and `abspath` returns a native path, so both
 produce backslashes on Windows. Build every path with these rather than
 concatenating `"/"`, and a spec works on all three platforms unchanged.
+
+From envy 0.9.0, `envy.path.trim` drops trailing separators and keeps a root, so
+`/` and `C:\` stay as they are. `envy.path.join` with one argument trims the same
+way. envy hands Lua every directory with a trailing separator, which suits
+concatenation. A value bound for a tool, such as an `ENV` variable, usually
+wants the bare path:
+
+```lua
+ENV = function(pkg_dir, pkg_state_dir)
+  return { GOROOT = envy.path.trim(pkg_dir), GOPATH = envy.path.join(pkg_state_dir) }
+end
+```
 
 Every path envy hands a spec is native throughout: phase arguments,
 `envy.package`, `envy.product`, `envy.path.*`, `envy.abspath`, and a depot fetch
@@ -273,6 +261,19 @@ end
 `{ exit_code, stdout, stderr }`, where the two streams are present only with
 `capture = true`.
 
+From envy 0.9.0, each `{{name}}` in the script is a product, replaced before the
+shell runs. `{{{{x}}}}` is the text `{{x}}`. `env` values are not expanded, so
+pass text that may hold `{{` there. See
+[Naming products in scripts](/concepts/specs/products#naming-products-in-scripts).
+
+```lua
+DEPENDENCIES = { { product = "cmake" } }
+
+BUILD = function(install_dir, stage_dir, fetch_dir, tmp_dir, opts)
+  envy.run("{{cmake}} --build out --parallel " .. (opts.jobs or 4))
+end
+```
+
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `cwd` | the phase's directory | Working directory. |
@@ -315,8 +316,9 @@ dialect covers everything.
 
 `check` also behaves differently underneath. bash gets `-e`, so a failing line
 stops the script whatever `check` says. On Windows there is no `-e`, so
-`check = true` makes envy inject fail-fast into the generated PowerShell or cmd
-script, and `check = false` injects nothing. See
+`check = true` makes envy stop a PowerShell script at the first failing
+statement and a cmd script at the first failing line, and `check = false` adds
+nothing. See
 [Shells & Scripts](/concepts/shells#how-each-built-in-is-invoked).
 
 ## Archives
@@ -419,27 +421,27 @@ want to handle.
 
 ### `envy.product(name)`
 
-Resolves a product declared as a product dependency, and returns its value,
-usually an absolute path.
+Returns a product's value, usually an absolute path. Script text names the same
+product as `{{name}}`. Use `envy.product` from Lua code.
 
 ```lua
 DEPENDENCIES = {
-  { spec = "envy.cmake@r0", product = "cmake", needed_by = "build" },
+  { spec = "envy.doctest-cpp@r0", product = "doctest_cpp_h", needed_by = "build" },
 }
 
 BUILD = function(install_dir, stage_dir, fetch_dir, tmp_dir, opts)
-  envy.run({ envy.product("cmake") .. " --build . --parallel" })
+  envy.copy(envy.product("doctest_cpp_h"), stage_dir .. "doctest.h")
 end
 ```
 
-The name resolves either from an explicit `product =` on a dependency entry or,
-failing that, from the project-wide product registry. Either way one of *your
-own* dependency entries has to name the provider, and its `needed_by` must
-already have been reached. The edge is what drove the provider through install,
-and the registry only answers who provides the name. A provider you reach only
-through someone else's edge is refused.
+From envy 0.9.0, the name resolves to one of the spec's own products, or to a
+product of any package in its dependency closure. Before `INSTALL` finishes, the
+spec's own product is the path `INSTALL` will write. A provider in the closure
+counts once the current phase has reached the `needed_by` of the dependency it
+is reached through. The cache key covers every dependency at every depth, so a
+provider reached through another package is as pinned as a direct one.
 
-Undeclared access is an error naming both sides:
+A name nothing in the closure provides is an error naming both sides:
 
 ```text
 envy.product: pkg 'local.user@r1' does not declare product dependency on 'nope_txt'
@@ -453,7 +455,7 @@ readable there:
 source = {
   dependencies = { { spec = "tools.jfrog-cli@r1", source = "jfrog.lua" } },
   fetch = function(tmp_dir)
-    envy.run(envy.product("jf") .. " rt dl specs/ " .. tmp_dir)
+    envy.run("{{jf}} rt dl specs/ " .. tmp_dir)
   end,
 }
 ```
@@ -465,38 +467,12 @@ A [command product](/concepts/specs/products#commands) has no single path, so
 `envy.product` refuses it:
 
 ```text
-envy.product: product 'yarn' is a command, not a path; use envy.product_command
+envy.product: product 'yarn' is a command, not a path; run it as '{{yarn}}' in phase text
 ```
-
-### `envy.product_command(name, shell?)`
-
-Returns the command line that runs a product, quoted for a shell. Requires envy
-0.8.0. Append arguments and pass the result to `envy.run`:
-
-```lua
-DEPENDENCIES = { { product = "yarn" } }
-
-BUILD = function()
-  envy.run(envy.product_command("yarn") .. " install --frozen-lockfile")
-end
-```
-
-A command product gives its whole argv. A path product gives a one-element
-command, so a consumer works the same whatever shape the provider chose. Access
-follows the same rules as `envy.product`: a declared dependency, and its
-`needed_by` reached. A bare program name resolves on the phase's `PATH`.
-
-The quoting matches the phase's shell by default: single quotes for bash and sh,
-`& '...'` for PowerShell, and double quotes for cmd. Pass an
-[`ENVY_SHELL`](#constants) constant to quote for another one. A custom
-[`DEFAULT_SHELL`](/concepts/shells) has no quoting rules envy knows, so it needs
-the argument. An argument a shell cannot carry intact is an error rather than a
-mangled command. For example, PowerShell 5.1 cannot pass an empty argument or a
-`"`.
 
 ### `envy.package(identity)`
 
-Returns a declared dependency's installed package directory. Use it when you need
+Returns a direct dependency's installed package directory. Use it when you need
 a directory rather than a product, for example an include path. The identity
 matches loosely, so `"helpers"` finds `"acme.helpers@v1"`, and among several
 matching entries the earliest `needed_by` wins.

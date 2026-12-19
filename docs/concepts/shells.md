@@ -19,7 +19,12 @@ interpreter, and how to make the interpreter itself a package the project pins.
 | An explicit call | `envy.run("make -j")` |
 
 All four go through the same machinery, so everything below applies equally to
-each.
+each. From envy 0.9.0, envy first replaces each `{{name}}` in the text with a
+product, before any interpreter sees it. See
+[Generating scripts](#generating-scripts).
+
+A [project command](./environment/commands.md) written as a string also runs in
+`DEFAULT_SHELL`.
 
 ## The default interpreter
 
@@ -139,8 +144,9 @@ Package the interpreter, then name it with the `{ DEPENDS, SHELL }` form:
 
 ```lua title="envy.lua"
 -- @envy schema "1"
--- @envy version "0.2.0"
+-- @envy version "0.9.0"
 -- @envy bin "bin"
+-- @envy platforms "all"
 -- @envy deploy "true"
 
 BUNDLES = {
@@ -222,9 +228,9 @@ for src in pathlib.Path("templates").glob("*.in"):
 - **Resolution happens once, lazily.** The function is called on the first
   request for a shell, not while the manifest loads. Since envy 0.3.1 the
   `DEPENDS` closure is installed just as lazily, so a command that runs no
-  string verb never installs the interpreter. `envy deploy` is the usual case:
-  it resolves the graph, validates `DEPENDS`, and writes wrappers without
-  fetching a byte of Python.
+  string verb never installs the interpreter. `envy install --sync-only` is the
+  usual case: it resolves the graph, validates `DEPENDS`, and writes product
+  scripts without fetching a byte of Python.
 - **Strong references only.** A weak or product reference inside the `DEPENDS`
   closure is refused with `DEFAULT_SHELL dependency closure must use strong
   dependencies`, because that closure can be needed before the resolution pass
@@ -309,18 +315,38 @@ end
 
 ## Generating scripts
 
-`envy.template` substitutes `{{placeholder}}` and raises on a missing value
-instead of substituting an empty string. A typo becomes a clear failure rather
-than a broken command line:
+A function verb builds its script with ordinary Lua strings. Products go in as
+`{{name}}`, and any other value goes in with `..`:
 
 ```lua
+DEPENDENCIES = { { product = "cmake" } }
+
 BUILD = function(install_dir, stage_dir, fetch_dir, tmp_dir, opts)
-  return envy.template([[
-    ./configure --prefix={{prefix}}
-    make -j{{jobs}}
-  ]], { prefix = install_dir, jobs = opts.jobs or 4 })
+  return "{{cmake}} -S . -B out -DCMAKE_INSTALL_PREFIX=" .. install_dir .. "\n" ..
+         "{{cmake}} --build out --target install -j " .. (opts.jobs or 4)
 end
 ```
+
+From envy 0.9.0, envy reads every script for `{{name}}` before any interpreter
+does, so placeholders expand the same way in every shell, comments included.
+`{{` always starts a product name. To write the text `{{x}}`, as a Go template
+or a `docker --format` string needs, write `{{{{x}}}}`. A name the spec cannot
+reach is an error rather than an empty string:
+
+```text
+error: acme.tool@r0 BUILD: pkg 'acme.tool@r0' does not declare product dependency on 'cmake'; for the braces themselves write '{{{{cmake}}}}'
+```
+
+A custom shell has no quoting rules envy knows. There, a path product and the
+`{{{{x}}}}` escape expand, and a [command product](./specs/products.md#commands)
+is an error:
+
+```text
+error: acme.tool@r0 BUILD: '{{yarn}}' is a command product, and a custom shell has no quoting envy knows; only path products expand there
+```
+
+See [Naming products in scripts](./specs/products.md#naming-products-in-scripts)
+for how each kind of product is written into the text.
 
 ## How each built-in is invoked
 
@@ -332,8 +358,12 @@ terminal:
 | --- | --- | --- |
 | `ENVY_SHELL.BASH` | `bash -e`, or `$BASH -e` when that is set | no extension |
 | `ENVY_SHELL.SH` | `/bin/sh -e` | no extension |
-| `ENVY_SHELL.POWERSHELL` | `powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File` | `.ps1` |
-| `ENVY_SHELL.CMD` | `cmd.exe /D /V:ON /S /C` | `.cmd` |
+| `ENVY_SHELL.POWERSHELL` | `%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File` | `.ps1` |
+| `ENVY_SHELL.CMD` | `%SystemRoot%\System32\cmd.exe /D /V:ON /S /C` | `.cmd` |
+
+From envy 0.9.0, envy runs both Windows interpreters by their System32 path, so
+a `powershell.exe` or `cmd.exe` in the working directory or on `PATH` never
+stands in for them. PowerShell here is Windows PowerShell 5.1, not `pwsh`.
 
 Two consequences on Windows worth knowing up front. `-NoProfile` means your
 PowerShell profile does not run, so a function or alias you defined there is not
@@ -345,20 +375,24 @@ of hanging, which is what `envy.run(..., { interactive = true })` is for.
 POSIX gets `-e` from the interpreter itself, so a failing command stops the
 script no matter what `check` says. `check` only decides whether envy raises.
 
-Windows has no `-e`, so envy generates it. With `check = true`, which is the
-default:
+Windows has no `-e`, so envy adds it. With `check = true`, which is the default:
 
-- **PowerShell** gets `$ErrorActionPreference = 'Stop'` and `$Error.Clear()` at
-  the top, `$PSNativeCommandUseErrorActionPreference = $true` on PowerShell 7.3
-  and later, an `if ($LASTEXITCODE -ne 0 ...) { exit $LASTEXITCODE }` after every
-  non-comment line, and a final `if ($Error.Count -gt 0) { exit 1 }`.
+- **PowerShell** runs the whole script as one script block, so here-strings, an
+  `else` on its own line, and backtick continuations parse as written. envy sets
+  `$ErrorActionPreference = 'Stop'`, so an uncaught cmdlet error stops the
+  script. An error the script catches with `try` or silences with
+  `-ErrorAction SilentlyContinue` does not. envy also uses PowerShell's own
+  parser to add an exit-code check after every statement, so a native program
+  that exits non-zero stops the script with that code. Statements inside a
+  `class` body or a `data` section get no check. A script that does not parse
+  runs none of its statements.
 - **cmd** gets `@echo off`, `setlocal enabledelayedexpansion`, and
   ` || exit /b !errorlevel!` appended to every line that is not blank, a label, a
   `rem` or `::` comment, an `@echo off`, or an `exit`.
 
-With `check = false` envy injects nothing, so a Windows script keeps going after
-a failing line while the POSIX one still stops at it. If a multi-line script has
-to behave identically on both, write the error handling yourself rather than
+With `check = false` envy adds no checks, so a Windows script keeps going after
+a failing statement while the POSIX one still stops at it. If a multi-line script
+has to behave identically on both, write the error handling yourself rather than
 relying on the interpreter.
 
 ## Failure semantics

@@ -31,14 +31,22 @@ and `x86_64`. In Lua:
 An empty or absent filter means everywhere. A filter list matches if any entry
 matches.
 
+From envy 0.9.0, the manifest checks the names in an entry's `platforms` and in
+a [project command's](../environment/commands.md). A misspelling fails the load
+instead of dropping the package on every machine:
+
+```text
+error: /home/you/proj/envy.lua: PACKAGES[1]: platforms: unknown platform 'macos'; one is darwin, linux or windows, optionally with -x86_64 or -arm64
+```
+
 ## The four places filters apply
 
 | # | Where | Decides |
 | --- | --- | --- |
 | 1 | Manifest entry `platforms = { ... }` | Whether this machine installs the package. |
-| 2 | Spec `PLATFORMS = { ... }` | Which wrapper flavors the package's products get. |
+| 2 | Spec `PLATFORMS = { ... }` | Which OSs get product scripts for the package's products. |
 | 3 | [SETUP](./setup.md) pair `PLATFORMS = { ... }` | Whether this machine runs the pair. |
-| 4 | [Product](./products.md) `platforms = { ... }` | Which wrapper flavors one product gets. |
+| 4 | [Product](./products.md) `platforms = { ... }` | Which OSs get one product's script. |
 
 Only (1) and (3) look at the machine envy runs on. A spec's `PLATFORMS` does not
 stop the package from installing, and it does not stop a selected SETUP pair
@@ -75,10 +83,11 @@ end
 ### How (1), (2) and (4) combine
 
 envy intersects the entry's list, the spec's list, and the product's list. The
-result decides which wrappers [`sync`](../../reference/cli/sync.md) and
-[`deploy`](../../reference/cli/deploy.md) write for that product: the POSIX
-script if it names `darwin` or `linux`, the `.bat` if it names `windows`. If the
-lists share nothing, the product gets no wrapper, with no error.
+result decides which product scripts [`envy install`](../../reference/cli/install.md)
+writes for that product: the POSIX script if it names `darwin` or `linux`, the
+Windows `.exe` if it names `windows`. Only OSs the manifest's `@envy platforms`
+declares get scripts, so a project declared `"posix"` gets no Windows files at
+all. If the lists share nothing, the product gets no script, with no error.
 
 An OS entry covers its architectures, so lists of different granularity meet at
 the narrower entry. Since envy 0.7.1.
@@ -90,10 +99,10 @@ the narrower entry. Since envy 0.7.1.
 | absent | `{ "windows" }` | `windows` |
 | `{ "linux", "darwin" }` | `{ "darwin" }` | `darwin` |
 | `{ "darwin", "linux" }` | `{ "darwin-arm64", "linux-x86_64" }` | `darwin-arm64`, `linux-x86_64` |
-| `{ "linux" }` | `{ "darwin" }` | none, so no wrappers |
+| `{ "linux" }` | `{ "darwin" }` | none, so no product scripts |
 
-Wrappers come in two flavors, so the result only chooses between POSIX and
-Windows. A spec limited to `linux` still gets its POSIX wrapper on a Mac.
+Product scripts come in two kinds, so the result only chooses between POSIX and
+Windows. A spec limited to `linux` still gets its POSIX script on a Mac.
 `envy product` ignores (2) and (4), and resolves the product on any machine that
 installs the package. To offer a product on some machines only, compute
 `PRODUCTS` from `envy.PLATFORM`, as the jlink example does.
@@ -134,21 +143,22 @@ end
 local arch = (envy.ARCH == "arm64") and "aarch64" or envy.ARCH
 ```
 
-## Not the same thing: `--platform`
+## Not the same thing: `@envy platforms`
 
-[`envy init`](../../reference/cli/init.md),
-[`sync`](../../reference/cli/sync.md), and
-[`deploy`](../../reference/cli/deploy.md) take a `--platform` flag. It selects
-which script flavors get written into the bin directory: POSIX shell scripts,
-Windows `.bat` files, or both.
+The manifest header's `@envy platforms` names the OSs the project's bin
+directory serves: `"posix"`, `"windows"`, or `"all"`. `envy install` writes the
+bootstrap scripts and product scripts for each declared OS, from whatever
+machine it runs on, and deletes its own files for any other.
 
-```bash
-envy sync --platform all      # commit wrappers for POSIX and Windows
+```lua title="envy.lua"
+-- @envy platforms "all"
 ```
 
 It says nothing about which packages install. A macOS machine still installs
-macOS packages. The flag exists so a cross-platform repo can commit working
-wrappers for colleagues on other systems.
+macOS packages. The directive exists so a cross-platform repo can commit working
+product scripts for colleagues on other systems. A machine whose OS the
+directive leaves out may not change the project, so `envy install` there is an
+error. See [Product Scripts](../environment/product-scripts.md).
 
 ## See also
 

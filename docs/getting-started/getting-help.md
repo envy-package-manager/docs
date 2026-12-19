@@ -11,7 +11,7 @@ enough, there are two dials and one contract.
 ## Make envy talk
 
 ```shell-session
-$ envy --verbose sync
+$ envy --verbose install
 [2026-08-22 14:36:54.734] [DBG] Loading manifest (221 bytes)
 [2026-08-22 14:36:54.734] [DBG] [envy.cmake@r0] spec: cache-managed
 [2026-08-22 14:36:54.734] [DBG] [envy.cmake@r0] check: miss — building
@@ -33,12 +33,12 @@ questions you actually have:
 `-q` goes the other way and prints warnings and errors only.
 
 Both are [global flags](../reference/cli/index.md#global-flags), so they go
-before the subcommand. `envy sync --verbose` is a parse error.
+before the subcommand. `envy install --verbose` is a parse error.
 
 ## Traces, for machines and bug reports
 
 ```bash
-envy --trace=file:/tmp/sync.jsonl sync
+envy --trace=file:/tmp/install.jsonl install
 ```
 
 One JSON object per line:
@@ -81,6 +81,7 @@ envy errors name the thing and the context. A few shapes worth recognizing:
 | `Product 'x' provided by multiple specs: a, b` | Two specs claim one product name. |
 | `envy.product: product 'x' needed_by 'build' but accessed during 'fetch'` | A [`needed_by`](/concepts/dependencies/ordering) gate. |
 | `SHA256SUMS does not match the pinned '@envy sha256sums'` | The envy release does not match the manifest's pin. |
+| `manifest lacks '@envy platforms'` | Writing the bin directory needs the OSs it serves in the header, such as `-- @envy platforms "all"`. See [Projects & Manifests](/concepts/projects). |
 
 A failing verb includes the script text and the captured output, so a build that
 dies inside a generated script shows you the script.

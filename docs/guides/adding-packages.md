@@ -186,31 +186,27 @@ an entry most contributors never see.
 ## Verifying the result
 
 ```shell-session
-$ envy sync
-[envy.cmake@r0] installed (8.2s)
-deploy: 3 product script(s) (3 created, 0 updated, 0 unchanged, 0 removed)
+$ envy install
+deploy: 6 product script(s) (6 created, 0 updated, 0 unchanged, 0 removed)
+[envy.cmake@r0] installed (6.8s)
 
 $ envy product                 # what the project now offers
 cmake   bin/cmake   envy.cmake@r0{["version"]="4.4.0"}
-ctest   bin/ctest   envy.cmake@r0{["version"]="4.4.0"}
 cpack   bin/cpack   envy.cmake@r0{["version"]="4.4.0"}
+ctest   bin/ctest   envy.cmake@r0{["version"]="4.4.0"}
 
 $ cmake --version
 cmake version 4.4.0
 ```
 
 If a product you expected is missing, the spec probably declares it
-`script = false`, which deploys no wrapper on purpose. Ask for it directly with
-`envy product <name>`.
+`script = false`, which writes no product script on purpose. Ask for it directly
+with `envy product <name>`.
 
-Commit the manifest and the new wrappers together. On a cross-platform repo, add
-`--platform all` so the `.bat` twins are written and committed too, whichever
-machine you happen to be on:
-
-```shell-session
-$ envy sync --platform all
-deploy: 6 product script(s) (3 created, 0 updated, 3 unchanged, 0 removed)
-```
+Three products make six product scripts here, because the project declares
+`@envy platforms "all"`. Each product gets a POSIX script and a Windows `.exe`,
+whichever machine runs the install. Commit the manifest and the new product
+scripts together.
 
 ## See also
 

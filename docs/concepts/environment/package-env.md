@@ -23,7 +23,7 @@ IDENTITY = "acme.rust@r0"
 ENV = function(pkg_dir, pkg_state_dir, options)
   return {
     RUSTUP_HOME = envy.path.join(pkg_dir, "rustup"),
-    CARGO_HOME  = pkg_state_dir,
+    CARGO_HOME  = envy.path.trim(pkg_state_dir),
     PATH        = { prepend = { envy.path.join(pkg_dir, "bin"),
                                 envy.path.join(pkg_state_dir, "bin") } },
   }
@@ -54,8 +54,17 @@ fetched. The function form is called once per consumer, with three arguments:
 | `options` | The package's validated options. |
 
 Both directories arrive with a trailing separator, like every directory envy
-hands to Lua. Build paths with `envy.path.join`. Returning `nil` declares no
-variables.
+hands to Lua. Build paths with `envy.path.join`. For a value that names the
+directory itself, `envy.path.trim` drops the separator (envy 0.9.0+). Tools that
+print a path back, or append to it, then see a clean one:
+
+```lua title="go.lua"
+ENV = function(pkg_dir, pkg_state_dir)
+  return { GOROOT = envy.path.trim(pkg_dir), GOPATH = envy.path.trim(pkg_state_dir) }
+end
+```
+
+Returning `nil` declares no variables.
 
 The example shows why `pkg_state_dir` exists. A rustup toolchain is part of the
 payload, so `RUSTUP_HOME` points into `pkg_dir`. Cargo's registry cache is state
@@ -67,6 +76,15 @@ into the shared cache entry.
 change keeps the tool's caches. Every option set of one spec shares it. envy
 does not create the directory. The tool creates it on first write. `envy init`
 already puts `.envy/` in `.gitignore`.
+
+From envy 0.9.0, [`envy state`](/reference/cli/state) lists these directories
+with their sizes, and `envy state clean` deletes them, read-only files included.
+A whole-manifest `envy install` names the ones no package on this machine uses,
+and leaves them in place:
+
+```text
+Unused package state: acme.old (./bin/envy state clean <name> removes one)
+```
 
 ## Activation
 
@@ -83,7 +101,7 @@ restores your environment when you leave. Without the hook, do the same by hand:
 $ eval "$(envy activate zsh)"
 envy: entering proj — 4 variables set
 $ echo $CARGO_HOME
-/Users/you/work/proj/.envy/state/acme.rust/
+/Users/you/work/proj/.envy/state/acme.rust
 $ eval "$(envy deactivate zsh)"
 envy: leaving proj — environment restored
 ```
@@ -129,6 +147,10 @@ tool first if it has to, so its `ENV` is always there.
   own dependency closure stops the script with an error. Elsewhere it warns, as
   in a shell.
 
+A [command](./commands.md) runs its tool the same way. It also applies the `ENV`
+of the packages it names, of its shell's dependencies, and of what its install
+covered.
+
 A plain [`envy run`](./envy-run.md) does not apply `ENV`. It puts the bin
 directory on `PATH` and sets `ENVY_PROJECT_ROOT`. Use `envy run --activate` for
 the full environment.
@@ -156,6 +178,11 @@ A package's verbs see the `ENV` of its dependencies. That covers string verbs,
 - **Not its own.** A package's `ENV` does not apply to its own verbs.
 - **Processes only.** The variables reach processes that `envy.run` and string
   verbs start. Lua's `os.getenv` inside the phase does not see them.
+
+From envy 0.9.0, under `@envy deploy "true"`, the project's bin directory follows
+this `ENV` on the phase's `PATH`. A build script then finds its dependencies'
+products by bare name. See
+[Product Scripts](./product-scripts.md#in-builds).
 
 ## Activation never reaches a build
 

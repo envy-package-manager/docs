@@ -15,6 +15,7 @@ demo_project "$proj" <<LUA
 -- @envy version "$ENVY_VERSION"
 -- @envy schema "1"
 -- @envy bin "bin"
+-- @envy platforms "all"
 -- @envy deploy "true"
 -- @envy root "true"
 

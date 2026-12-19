@@ -26,7 +26,8 @@ envy shell zsh
 
 Paste the line into your profile and restart. envy maintains the hook file in
 the user-wide cache, one per supported shell: bash, zsh, fish, and PowerShell.
-See [`envy shell`](../../reference/cli/shell.md).
+`envy shell` writes the files if they are missing. See
+[`envy shell`](../../reference/cli/shell.md).
 
 cmd has no hook. From envy 0.8.0,
 [`bin\envy activate cmd`](../../reference/cli/activate.md#to-activate-a-cmd-session)
@@ -68,9 +69,9 @@ Both are [CLI commands](../../reference/cli/activate.md) you can also run by
 hand. The launcher re-execs into the envy the project pins, so each project is
 activated by its own version.
 
-`envy install` and `envy sync` mark the project when they finish. From envy
-0.7.3, so does any command that installs a package, such as a wrapper installing
-its tool on first use. A cache hit marks nothing. At the next prompt, every
+`envy install` marks the project when it finishes. From envy 0.7.3, so does any
+command that installs a package, such as a product script installing its tool on
+first use. A cache hit marks nothing. At the next prompt, every
 shell activated in that project refreshes and picks up what was installed:
 
 ```text
@@ -98,14 +99,16 @@ variables are listed under
 
 The hook applies the same [discovery](/concepts/projects#manifest-discovery)
 rules envy itself uses. It walks up from the current directory, skips manifests
-marked `@envy root "false"`, and stops at the first root manifest.
+marked `@envy root "false"`, and stops at the first root manifest. The walk ends
+at a `.git` directory or the filesystem root. If it finds no root manifest, the
+topmost `root "false"` manifest is the project.
 
-It also applies the same header grammar: directives are comments before the first
-line of Lua code, and the last occurrence of a key wins. That is not a
-coincidence or a reimplementation-by-eye. A manifest header has three readers: the hook, the
-bootstrap script, and envy. They share one rule. A directive-shaped comment down
-inside `PACKAGES` therefore cannot make the hook put one project's bin
-directory on `PATH` while envy resolves another's.
+It also applies the same header grammar. Directives are comments before the
+first line of Lua code, each in one form with no escapes. A manifest header has
+three readers: the hook, the bootstrap script, and envy. envy rejects a header
+that any of them could read differently, such as a repeated key. A
+directive-shaped comment down inside `PACKAGES` therefore cannot make the hook
+put one project's bin directory on `PATH` while envy resolves another's.
 
 ## What it costs
 
@@ -179,9 +182,9 @@ directory would take it. Writing to the user-wide tree instead would break the
 one promise a local cache makes, which is that running the project touches
 nothing outside it.
 
-So if every project you have is local, you have no hooks, and `envy shell` says
-so rather than suggesting a command that cannot produce them. Run any envy
-command in a project on the user-wide cache, or set `ENVY_CACHE_ROOT`.
+So if every project you have is local, run `envy shell <shell>` outside all of
+them. That writes the hooks into the user-wide cache. Setting `ENVY_CACHE_ROOT`
+works too.
 
 ## Updating
 
@@ -195,9 +198,10 @@ Each hook file carries a stamp naming its writer and a digest of its own text:
 _ENVY_HOOK_STAMP=0.3.2:8d9dde49c42c
 ```
 
-Every envy command compares that digest to its own copy. A hook it wrote itself
-is repaired whenever it differs, so a fix to a hook ships with the binary that
-carries it. A byte-identical hook from another version is left labeled as it is,
+Every envy command that uses the user-wide cache compares that digest to its
+own copy, and so does `envy shell`. Commands that use no cache, such as
+`envy version`, leave hooks alone. A hook that differs from envy's own copy is
+repaired, so a fix to a hook ships with the binary that carries it. A byte-identical hook from another version is left labeled as it is,
 and a hook a *newer* envy wrote is never overwritten. That last rule is what
 keeps a version-pinned project and a newer envy from rewriting each other's
 hooks on every command, since all versions share one `shell/` directory.
@@ -217,7 +221,7 @@ A hook written for the first time is not an update and says nothing.
 Moving or deleting that cache breaks the `source` line, since that is where the
 hook lives. `envy shell` warns about this when you are on a `--cache-root` or
 `ENVY_CACHE_ROOT` override. To force a refresh, delete `<user-wide
-cache>/shell/` and run an envy command in a project that is not on a local tree.
+cache>/shell/` and run `envy shell <shell>` outside any local-cache project.
 
 ## When not to use hooks
 

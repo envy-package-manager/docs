@@ -34,7 +34,7 @@ PRODUCTS = { rg = "rg" }
 | [`OPTIONS`](./options.md) | table \| function | Declare and validate the options this spec accepts. |
 | [`PRODUCTS`](./products.md) | table \| function | Name what the package offers consumers. |
 | [`DEPENDENCIES`](../dependencies/declaring.md) | array | Other packages this one needs, and how early. |
-| [`PLATFORMS`](./platforms.md) | array of string | Which platforms its product wrappers are written for. The manifest entry's `platforms` decides where it installs. |
+| [`PLATFORMS`](./platforms.md) | array of string | Which OSs get product scripts for its products. The manifest entry's `platforms` decides where it installs. |
 | [`DISPLAY`](../../reference/spec-globals.md#display) | string \| function | What this package's progress rows say they are working on, which is how several instances of one spec tell themselves apart. Requires envy 0.4.2. |
 | [`ENV`](../environment/package-env.md) | table \| function | Variables this package sets in activated shells, in the tools its product scripts run, and in the builds of packages that depend on it. Requires envy 0.6.0. |
 | [`USER_MANAGED`](./user-managed.md) | boolean \| function | Orchestrate host state instead of owning files. |
@@ -75,12 +75,13 @@ normal pattern:
 
 ```lua
 BUILD = function(install_dir, stage_dir, fetch_dir, tmp_dir, opts)
-  return envy.template([[
-    ./configure --prefix={{prefix}}
-    make -j
-  ]], { prefix = install_dir })
+  return "./configure --prefix=" .. install_dir .. "\nmake -j"
 end
 ```
+
+A script names another package's tool as `{{name}}`, such as `{{cmake}}`, and
+envy fills in the path before the script runs. See
+[Naming products in scripts](./products.md#naming-products-in-scripts).
 
 ## Three real specs, smallest to largest
 
@@ -110,8 +111,8 @@ PRODUCTS = {
 ```
 
 No `STAGE`, no `BUILD`, no `INSTALL`. One downloaded file is the package. Both
-products set `script = false`, because a header is not executable. No wrapper is
-deployed, and consumers ask
+products set `script = false`, because a header is not executable. No product
+script is written, and consumers ask
 [`envy product doctest_cpp_h`](../../reference/cli/product.md) for the path.
 
 ### A prebuilt binary that needs renaming

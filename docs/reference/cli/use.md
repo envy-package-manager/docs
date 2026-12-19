@@ -30,10 +30,10 @@ envy use <version> [--manifest=<path>] [--subproject] [--mirror=<url>]
 
 | Argument or flag | Meaning |
 | --- | --- |
-| `version` | The envy version to target, for example `0.2.0`. Required. |
+| `version` | The envy version to target, as `MAJOR.MINOR.PATCH`, for example `0.2.0`. Required. |
 | `--manifest <path>` | Target this manifest instead of [discovery](/concepts/projects#manifest-discovery). |
 | `--subproject` | Target the nearest manifest instead of walking to the project root. Mutually exclusive with `--manifest`. |
-| `--mirror <url>` | Fetch `SHA256SUMS` from this mirror instead of the manifest's. Precedence otherwise: `ENVY_MIRROR`, then `@envy mirror`, then envy's GitHub releases. |
+| `--mirror <url>` | Fetch `SHA256SUMS` from this mirror instead of the manifest's. Precedence otherwise: a non-empty `ENVY_MIRROR`, then `@envy mirror`, then envy's GitHub releases. Trailing slashes are dropped. |
 | `--pin-sums` | Add a `@envy sha256sums` pin even if the manifest had none. |
 | `--no-pin-sums` | Drop the pin, leaving bootstrap downloads unverified. Mutually exclusive with `--pin-sums`. |
 | `--force` | Skip the `SHA256SUMS` fetch that proves the release exists. Refused when a pin is in play, because the pin's value can only come from that file. |
@@ -49,12 +49,14 @@ failed run leaves the manifest byte for byte unchanged.
 
 A manifest with no `@envy version` is an error rather than a conversion. That
 project floats to `latest` on purpose, and adding the directive is the author's
-call.
+call. From envy 0.9.0, `use` also refuses on a host whose OS
+[`@envy platforms`](../manifest.md) leaves out, before it touches the network.
 
-`use` edits the manifest and nothing else. The bootstrap scripts and
-`.luarc.json` are stamped from the running binary, so only the newly targeted
-envy can restamp them. That happens on the next [`sync`](./sync.md), one re-exec
-away. `use` prints the reminder.
+`use` edits the manifest and nothing else. The bootstrap scripts, product
+scripts, and `.luarc.json` are stamped from the running binary, so only the
+newly targeted envy can restamp them. That happens on the next
+[`envy install --sync-only`](./install.md), one re-exec away. `use` prints the
+reminder.
 
 ## Examples
 
@@ -64,18 +66,19 @@ away. `use` prints the reminder.
 envy use 0.2.0
 # envy.lua: @envy version "0.1.9" -> "0.2.0"
 # envy.lua: @envy sha256sums "3f9c..." -> "a17e..."
-# run 'envy sync' to restamp the bootstrap scripts and .luarc.json for 0.2.0
-envy sync
+# run 'envy install --sync-only' to restamp the bootstrap scripts and .luarc.json for 0.2.0
+envy install --sync-only
 ```
 
-The `sync` is not optional bookkeeping. It re-execs into 0.2.0, which rewrites
-`bin/envy`, `bin/envy.bat`, and the `.luarc.json` type paths. Commit the manifest
-and the scripts together.
+The restamp is not optional bookkeeping. It re-execs into 0.2.0, which rewrites
+the bootstrap scripts, the product scripts, and the `.luarc.json` type paths.
+Commit the manifest and the bin directory together. Under `@envy deploy "true"`,
+a plain `envy install` restamps too, and installs packages as well.
 
 ### To roll back after a bad upgrade
 
 ```bash
-envy use 0.1.9 && envy sync
+envy use 0.1.9 && envy install --sync-only
 ```
 
 Identical mechanics. A downgrade is not a special case.
@@ -129,7 +132,7 @@ Each manifest that carries its own `@envy version` needs its own `use`.
 ### To target an internal build with no published SHA256SUMS
 
 ```bash
-envy use 0.2.0-rc1 --no-pin-sums --force
+envy use 0.2.1 --no-pin-sums --force
 ```
 
 `--force` skips the existence check. It is refused alongside a pin, because

@@ -13,14 +13,14 @@ Terse companion to [Anatomy of a Spec](/concepts/specs).
 | --- | --- | --- |
 | `IDENTITY` | `"namespace.name@revision"` | error, always required |
 | `FETCH` | string, table, array of tables, or function | error, unless `USER_MANAGED` |
-| `STAGE` | table or function | every fetched archive is extracted |
+| `STAGE` | string, table, or function | every fetched archive is extracted |
 | `BUILD` | string or function | nothing runs |
 | `INSTALL` | string or function | the staged tree becomes the package. So does a string `INSTALL` that leaves the package directory empty |
 | `SETUP` | table of named pairs | no host-side work |
 | `OPTIONS` | schema table or function | options are accepted unvalidated |
 | `PRODUCTS` | table or function | the package exports nothing |
 | `DEPENDENCIES` | array of entry tables | none |
-| `PLATFORMS` | array of strings, `darwin`, `linux`, `windows`, optionally `-arm64` or `-x86_64`. Narrows product wrappers, not where the package installs | every platform |
+| `PLATFORMS` | array of strings, `darwin`, `linux`, `windows`, optionally `-arm64` or `-x86_64`. Narrows which OSs get product scripts, not where the package installs | every platform |
 | `DISPLAY` | string or function of the options | the package's rows say nothing beyond their identity. Requires envy 0.4.2 |
 | `ENV` | table or function | the package sets no variables. Requires envy 0.6.0 |
 | `USER_MANAGED` | boolean or function | `false`, meaning cache-managed |
@@ -66,7 +66,8 @@ Return values:
 | Verb | Returns |
 | --- | --- |
 | `FETCH` | nothing, or a URL string, optionally followed by a sha256 |
-| `STAGE`, `BUILD`, `INSTALL` | nothing |
+| `STAGE` | nothing |
+| `BUILD`, `INSTALL` | nothing, or a script string to run |
 | `SETUP.<name>.CHECK` | `true` for satisfied, `false` for not, or a script string to run |
 | `SETUP.<name>.INSTALL` | nothing, or a script string to run |
 | `PRODUCTS` | the products table |
@@ -74,6 +75,11 @@ Return values:
 | `DISPLAY` | one line of printable text, or `nil` for none |
 | `ENV` | a table of variables, or `nil` for none |
 | `USER_MANAGED` | boolean |
+
+Every script envy runs for a spec names products as `{{name}}`: a string verb, a
+string a verb returns, and the script passed to `envy.run`. envy replaces each
+one before the shell starts, and `{{{{x}}}}` is the text `{{x}}`. Requires envy
+0.9.0. See [Naming products in scripts](/concepts/specs/products#naming-products-in-scripts).
 
 ## `FETCH` table fields
 
@@ -146,9 +152,16 @@ A string value is shorthand for `{ value = "...", script = true }`.
 | Field | Default | Meaning |
 | --- | --- | --- |
 | `value` | required, unless `command` | Path relative to the package directory, or an arbitrary string. |
-| `command` | none | An argv run in place of a path. Each `{{name}}` is a product of this package or its dependency closure, filled in at each use. Excludes `value`. See [Commands](/concepts/specs/products#commands). Requires envy 0.8.0. |
-| `script` | `true` | Whether to deploy a wrapper script into the project's bin directory. |
-| `platforms` | all | Which wrapper flavors to deploy. Intersected with the spec's `PLATFORMS` and the entry's `platforms`. Does not hide the product from `envy product`. |
+| `command` | none | An argv run in place of a path, or `function(pkg_dir, pkg_state_dir, options)` returning one. Each `{{name}}` is a product of this package or its dependency closure, filled in at each use. Excludes `value`. See [Commands](/concepts/specs/products#commands). Requires envy 0.8.0, and 0.9.0 for a function. |
+| `script` | `true` | Whether to write a product script into the project's bin directory. |
+| `platforms` | all | Which OSs get its product script. Intersected with the spec's `PLATFORMS` and the entry's `platforms`. Does not hide the product from `envy product`. |
+
+A key is printable ASCII without whitespace, quotes, or any of
+`` $ % \ ! ` { } ``. From envy 0.9.0, a key with a product script also has to
+work as a file name in every OS's bin directory. It has no `/ : < > | ? *`,
+names no Windows device such as `nul` or `com1.txt`, and does not end in `.`,
+`.exe`, or `.bat`. It is not `envy`, `envy.lua`, or `bash` in any case, and does
+not start with `.envy-tmp-`. A `script = false` key skips these rules.
 
 ## `DEPENDENCIES` entry fields
 
@@ -289,7 +302,7 @@ the name. envy does not create it. Requires envy 0.8.0.
 | Consumer | `<root>` | Applied by |
 | --- | --- | --- |
 | An activated shell | the project root | the shell hook, `envy activate`, `envy run --activate` |
-| A product script's tool | the project root | `envy product --run`. Requires envy 0.8.0 |
+| A product script's tool | the project root | [`envy bin`](./cli/bin.md). Requires envy 0.8.0 |
 | A dependent package's verbs | the dependent's temporary directory, or a scratch directory for a SETUP pair | string verbs, `envy.run`, SETUP pairs |
 
 Names must match `[A-Za-z_][A-Za-z0-9_]*`. `ENVY_` names are reserved. A table
