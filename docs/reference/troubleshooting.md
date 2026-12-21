@@ -30,6 +30,12 @@ It prints the URL it tried. Work down the list:
 3. Proxies. The script uses `curl` on Unix and PowerShell on Windows, so both
    honor the usual proxy environment variables.
 
+**``version `GLIBC_2.38' not found`` on Linux**
+
+envy's Linux binaries need glibc 2.38 or later. Run the project on a newer
+distribution or container image. envy 0.9.0 needed glibc 2.43, so pin 0.9.1 or
+later.
+
 **`'@envy sha256sums' requires '@envy version'`**
 
 A sums pin identifies one release's checksum file, so it cannot be combined with
@@ -38,13 +44,22 @@ a dynamically resolved version. Add the version or drop the pin.
 **`manifest lacks '@envy platforms'`**
 
 ```text
-Error: manifest lacks '@envy platforms'; declare the OSs its bin dir serves: '-- @envy platforms "all"' (or "posix", "windows")
+error: manifest lacks '@envy platforms'; declare the OSs its bin dir serves: '-- @envy platforms "all"' (or "posix", "windows")
 ```
 
-`envy install` writes the bin directory under `@envy deploy "true"`, and
-`--sync-only` always does. From envy 0.9.0 it needs to know which OSs the
+`envy install` writes the bin directory, so it needs to know which OSs the
 directory serves. Add the directive to the manifest header. `"all"` writes both
 flavors from any machine.
+
+**`'@envy deploy' directive removed`**
+
+```text
+error: /Users/you/proj/envy.lua: '@envy deploy' directive removed: install always stamps product scripts; delete it
+```
+
+From envy 0.9.2, every `envy install` writes product scripts, so the directive
+has nothing left to switch. Delete the line from the header. An envy other than
+the pinned one prints the same message as a warning.
 
 **`'@envy platforms "windows"' excludes this host's OS`**
 
@@ -187,6 +202,7 @@ remember an excluded submodule hides everything nested in it.
 | `... cycle detected: a@r1 -> b@r1 -> a@r1` | A dependency loop, named end to end. Fetch dependencies can form one too. | Break the loop, usually by lowering a `needed_by`. |
 | `envy.package: pkg 'top@v1' has no strong dependency on 'base@v1'` | `base` is in the graph, but only through someone else's edge. | Declare `base` in `top` as well. The two entries name one package. |
 | `spec 'x@r1' depends on 'y@r1' twice with different options` | One dependency list names an identity under two option sets. | Pick one, or give the second a distinct spec revision. |
+| `'bundle = true' requires a spec loaded from a bundle` | A spec that did not come from a bundle names a sibling with `bundle = true`. | Give the dependency a `source`, or load the spec from its bundle. |
 | `Dependency cannot specify 'platforms'` | `platforms` filters manifest `PACKAGES` entries only. | Wrap the entry in `if envy.PLATFORM == ... then`. |
 | `Package: unknown key 'x'; allowed keys are ...` | A typo, or a field that belongs on a different entry shape. | The message lists what this shape accepts. |
 | `envy.subproject: <file> sets DEFAULT_SHELL, which is read only from the root manifest` | A subproject set `DEFAULT_SHELL` or `VENDOR_ROOT`, and the root did not assign the same value. | Assign it in the root: `DEFAULT_SHELL = envy.subproject("sub").DEFAULT_SHELL`. |
@@ -294,19 +310,26 @@ look at the cache entry directly:
 ls "$(envy package mytool)"
 ```
 
+**`product 'x' names bin/x, which INSTALL did not produce`**
+
+```text
+error: local.hello@r0: product 'hello' names bin/helo, which INSTALL did not produce
+```
+
+From envy 0.9.2, a package fails to install when a product it declares is
+missing from the package directory. Fix the `PRODUCTS` value, or make `INSTALL`
+write the file. On Windows the value needs the extension, as in
+`"bin/hello" .. envy.EXE_EXT`. The package stays uninstalled until it passes.
+See [Products](/concepts/specs/products#envy-checks-that-products-exist).
+
 ## Environment
 
 **A tool is not on `PATH`**
 
 Work down this list:
 
-1. Is deployment on? Without `@envy deploy "true"` no product scripts exist:
-
-   ```text
-   warning: deployment is disabled in /path/to/envy.lua
-   Add '-- @envy deploy "true"' to enable product script deployment
-   ```
-
+1. Is the script in the bin directory? Run `envy install` to write any that
+   are missing.
 2. Does the product get a script? A product with `script = false` never gets
    one, on purpose. Use `envy product <name>`.
 3. Is the [shell hook](/concepts/environment/shell-hooks) installed? Without it,
@@ -370,8 +393,8 @@ state format. Start a new shell.
 
 Run `envy install --sync-only`. It restamps the bin directory from the current
 manifest without installing anything. Product scripts name a product, not a
-path, so a stale one is rare. A missing one usually means `@envy deploy "true"`
-is absent.
+path, so a stale one is rare. A missing one usually means the product is
+`script = false`, or its `platforms` leave out the OS you are on.
 
 **`replaced ..., which envy did not write`**
 

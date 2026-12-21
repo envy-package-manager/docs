@@ -87,6 +87,33 @@ and deliver another.
 See [Creating a Bundle](../../guides/creating-bundles.md) for the authoring
 workflow.
 
+### Specs that depend on each other
+
+From envy 0.9.2, a spec names another spec from its own bundle with
+`bundle = true`. envy resolves it through the bundle the spec was loaded from,
+so the entry restates no `source` or `ref`:
+
+```lua title="specs/yarn.lua"
+IDENTITY = "acme.yarn@r0"
+
+DEPENDENCIES = {
+  { product = "node", needed_by = "install",
+    weak = { spec = "acme.node@r0", bundle = true, options = { version = "24.12.0" } } },
+}
+```
+
+A project that provides `node` keeps its own. Otherwise envy builds
+`acme.node@r0` out of the same bundle, at the same ref. A strong entry works the
+same way: `{ spec = "acme.node@r0", bundle = true }`.
+
+Inside `weak = {...}`, `bundle = true` is the only bundle form, and the fallback
+takes only `spec`, `bundle`, and `options`. A spec that was not loaded from a
+bundle has no bundle to name, so envy rejects the entry:
+
+```text
+error: spec 'local.yarn@r0': DEPENDENCIES[1]: 'bundle = true' requires a spec loaded from a bundle
+```
+
 ## How a bundle arrives
 
 envy materializes the bundle through the

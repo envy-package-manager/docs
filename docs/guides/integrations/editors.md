@@ -30,10 +30,10 @@ Initialized envy project.
   "$schema": "https://raw.githubusercontent.com/LuaLS/vscode-lua/master/setting/schema.json",
   "runtime.version": "Lua 5.4",
   "workspace.library": [
-    ".envy/cache/envy/0.9.0",
-    "~/Library/Caches/envy/envy/0.9.0",
-    "~/.cache/envy/envy/0.9.0",
-    "${env:LOCALAPPDATA}/envy/envy/0.9.0"
+    ".envy/cache/envy/0.9.2",
+    "~/Library/Caches/envy/envy/0.9.2",
+    "~/.cache/envy/envy/0.9.2",
+    "${env:LOCALAPPDATA}/envy/envy/0.9.2"
   ],
   "diagnostics.globals": [
     "envy", "IDENTITY", "PACKAGES", "DEPENDENCIES", "PRODUCTS",
@@ -68,12 +68,11 @@ the project pins.
 ## Keeping it current
 
 The library paths name an exact envy version, so they go stale when the project
-moves. [`envy install`](../../reference/cli/install.md) rewrites them whenever it
-writes the bin directory, and `envy install --sync-only` rewrites them without
-installing packages:
+moves. Every [`envy install`](../../reference/cli/install.md) rewrites them, and
+`envy install --sync-only` rewrites them without installing packages:
 
 ```shell-session
-$ envy use 0.9.0
+$ envy use 0.9.2
 $ envy install --sync-only
 Updated .luarc.json types paths
 Updated bootstrap script
@@ -88,10 +87,10 @@ own settings and library paths survive:
 {
   "workspace.library": [
     "/my/other/lua/lib",
-    ".envy/cache/envy/0.9.0",
-    "~/Library/Caches/envy/envy/0.9.0",
-    "~/.cache/envy/envy/0.9.0",
-    "${env:LOCALAPPDATA}/envy/envy/0.9.0"
+    ".envy/cache/envy/0.9.2",
+    "~/Library/Caches/envy/envy/0.9.2",
+    "~/.cache/envy/envy/0.9.2",
+    "${env:LOCALAPPDATA}/envy/envy/0.9.2"
   ],
   "custom.setting": "preserved"
 }
@@ -111,10 +110,10 @@ $ envy init . bin --platform posix
 Created bin/envy
 .luarc.json already exists at ./.luarc.json
 To enable envy autocompletion, add the following to workspace.library:
-  ".envy/cache/envy/0.9.0"
-  "~/Library/Caches/envy/envy/0.9.0"
-  "~/.cache/envy/envy/0.9.0"
-  "${env:LOCALAPPDATA}/envy/envy/0.9.0"
+  ".envy/cache/envy/0.9.2"
+  "~/Library/Caches/envy/envy/0.9.2"
+  "~/.cache/envy/envy/0.9.2"
+  "${env:LOCALAPPDATA}/envy/envy/0.9.2"
 ```
 
 It prints the same four paths it would have written, so pasting them in gets you

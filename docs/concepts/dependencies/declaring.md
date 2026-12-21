@@ -70,7 +70,9 @@ any revision, so a project that already pins `acme.python@r2` satisfies it and
 the fallback is never built.
 
 This lets a spec work standalone without forcing its choice on a project that has
-opinions. It is the polite form, and the right one for a spec you publish.
+opinions. It is the polite form, and the right one for a spec you publish. A
+spec from a bundle can fall back to a sibling spec in the same bundle with
+[`bundle = true`](./bundles.md#specs-that-depend-on-each-other).
 
 ## Reference-only
 
@@ -97,7 +99,7 @@ Every entry accepts the same shaping fields a manifest entry does:
 | `setup` | Which of the dependency's [SETUP](../specs/setup.md) pairs to select. Selections union across everyone who asks. |
 | `needed_by` | How early the dependency must be ready. See [Phase Ordering](./ordering.md). Defaults to `build`. |
 | `weak` | The fallback described above. Mutually exclusive with `source`. |
-| `bundle` | Take the spec from a bundle instead of a source. Resolved against the declaring file's own `BUNDLES`. |
+| `bundle` | Take the spec from a bundle instead of a source. Resolved against the declaring file's own `BUNDLES`. In a spec loaded from a bundle, `true` names that bundle. `true` requires envy 0.9.2. |
 
 `platforms` is not one of them. It filters manifest `PACKAGES` entries and
 nothing else, and since envy 0.3.1 a `DEPENDENCIES` entry carrying it is an

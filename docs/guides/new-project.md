@@ -15,7 +15,7 @@ Download the latest envy release to a scratch location, extract it, and run
 
 ```shell-session
 $ /tmp/envy init . ./bin --platform all --pin-sums
-Fetching SHA256SUMS for https://github.com/envy-package-manager/envy/releases/download/v0.9.0/SHA256SUMS
+Fetching SHA256SUMS for https://github.com/envy-package-manager/envy/releases/download/v0.9.2/SHA256SUMS
 Created bin/envy
 Created bin/envy.bat
 Created ./.luarc.json
@@ -41,8 +41,7 @@ different one, run [`envy use <version>`](../reference/cli/use.md) afterwards.
 | `--platform all` | Always required, as `posix`, `windows`, or `all`. It stamps `@envy platforms`, the OSs the bin directory serves. Pick `all` for a repo with both POSIX and Windows developers. |
 | `--pin-sums` | Anything shared. It stamps `@envy sha256sums`, so bootstrap verifies the envy binary it downloads. |
 | `--mirror <url>` | A network that cannot reach GitHub releases. See [`envy mirror-envy`](../reference/cli/mirror-envy.md). |
-| `--deploy=false` | A project that wants only the bootstrap scripts in its bin directory. The default, `true`, enables [product scripts](/concepts/environment/product-scripts), so `cmake` works. |
-| `--root=false` | A component manifest inside a larger tree. See [Monorepos](./monorepos.md). |
+| `--root=false` | A subproject manifest inside a larger tree. See [Monorepos](./monorepos.md). |
 
 `--pin-sums` does its download before creating anything, so a typo or an
 unpublished version fails with an untouched directory.
@@ -69,11 +68,10 @@ The manifest starts nearly empty:
 ```lua title="envy.lua"
 -- envy.lua - Project manifest
 -- @envy schema "1"
--- @envy version "0.9.0"
+-- @envy version "0.9.2"
 -- @envy bin "bin"
 -- @envy platforms "all"
--- @envy sha256sums "e4ae5d39544caafa8d33edacad6a3b7f3d5b314f37ec81c18b85cd6eac87df50"
--- @envy deploy "true"
+-- @envy sha256sums "d5efd026fc7262b60d4d25f8a68d3ec8296e62f436118be881a175294ad22f25"
 -- @envy root "true"
 
 PACKAGES = {

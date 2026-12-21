@@ -84,11 +84,10 @@ forms and fields.
 
 ## Inside a build
 
-Under `@envy deploy "true"`, a package's build steps find product scripts by
-bare name, because envy puts the bin directory on their `PATH`. Called from a
-build step, `envy bin` runs what `{{name}}` would expand to in that step, with
-the caller's environment and working directory. It activates nothing and
-installs nothing.
+A package's build steps find product scripts by bare name, because envy puts
+the bin directory on their `PATH`. Called from a build step, `envy bin` runs
+what `{{name}}` would expand to in that step, with the caller's environment and
+working directory. It activates nothing and installs nothing.
 
 Commands never run inside a build. A name the step may not use, such as one
 outside the package's dependencies, is whatever `PATH` holds past the bin

@@ -169,7 +169,7 @@ not start with `.envy-tmp-`. A `script = false` key skips these rules.
 | --- | --- |
 | `spec` | Identity. Required, except for a product-only reference. |
 | `source` | URL, path, git URL, or `{ fetch, dependencies }`. Mutually exclusive with `weak`. |
-| `bundle` | Alias or inline bundle table, when the spec comes from a bundle. |
+| `bundle` | Alias or inline bundle table, when the spec comes from a bundle. `true` names the bundle this spec was loaded from. `true` requires envy 0.9.2. |
 | `ref`, `sha256` | Pins for the spec source. |
 | `submodules` | Check out the spec repository's submodules, for a git `source`. Requires envy 0.5.0. |
 | `options` | Part of the dependency's identity. |
@@ -186,8 +186,11 @@ with `if envy.PLATFORM == ... then` around the entry.
 A `source.dependencies` entry is narrower still. It takes `spec`, `source`,
 `options`, `product`, `ref`, `submodules` and `sha256`, and refuses `needed_by`,
 which a fetch prerequisite cannot vary. The table under `weak` is a complete strong
-declaration, so it carries its own `source` and refuses `bundle`, `setup`,
-`weak`, and `needed_by`, which it inherits from the entry above it.
+declaration, so it carries its own `source` and refuses `setup`, `weak`, and
+`needed_by`, which it inherits from the entry above it. From envy 0.9.2 it may
+instead be `{ spec, bundle = true, options }`, a sibling from this spec's own
+bundle. See
+[Bundles](/concepts/dependencies/bundles#specs-that-depend-on-each-other).
 
 ## `SETUP` pair fields
 

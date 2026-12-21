@@ -72,8 +72,8 @@ envy install --sync-only
 
 The restamp is not optional bookkeeping. It re-execs into 0.2.0, which rewrites
 the bootstrap scripts, the product scripts, and the `.luarc.json` type paths.
-Commit the manifest and the bin directory together. Under `@envy deploy "true"`,
-a plain `envy install` restamps too, and installs packages as well.
+Commit the manifest and the bin directory together. A plain `envy install`
+restamps too, and installs packages as well.
 
 ### To roll back after a bad upgrade
 

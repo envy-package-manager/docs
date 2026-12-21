@@ -258,10 +258,10 @@ cheaper than debugging a stale one. Requires envy 0.9.0.
 
 ## Build systems inside a spec
 
-A spec that builds from source runs its own build system in a phase. In a
-project with `@envy deploy "true"`, a phase has the bin directory on `PATH`,
-behind the `ENV` of the packages it depends on. A Makefile or CMake script that
-calls `ninja` by bare name gets the ninja the spec depends on.
+A spec that builds from source runs its own build system in a phase. A phase has
+the bin directory on `PATH`, behind the `ENV` of the packages it depends on. A
+Makefile or CMake script that calls `ninja` by bare name gets the ninja the spec
+depends on.
 
 A build that records where it found a tool, as CMake does for its make program,
 would record the bin directory. Hand such a build the path with a placeholder

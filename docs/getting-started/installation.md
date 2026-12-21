@@ -36,15 +36,15 @@ repo is cheap.
 on demand, and keeps the bin directory current after a manifest edit. Using a
 project that is already set up does not require it.
 
-If a project deploys no product scripts, its entry point is
-[`envy run`](/reference/cli/run) instead:
+To run a repo script with the project's tools on `PATH`, use
+[`envy run`](/reference/cli/run):
 
 ```bash
 ./bin/envy run ./scripts/build.sh
 ```
 
-Same story. The bootstrap script fetches the pinned envy, and the script resolves
-what it needs as it goes.
+Same story. The bootstrap script fetches the pinned envy, and each tool installs
+the first time the script calls it.
 
 ## Starting a new project
 
@@ -90,7 +90,7 @@ cache is always safe. See [The Cache](/concepts/cache).
 
 macOS, Linux, and Windows, on arm64 and x86_64. Windows is a supported target
 rather than a WSL footnote, with its own `bin\envy.bat` bootstrap script and
-native `.exe` product scripts.
+native `.exe` product scripts. On Linux, envy needs glibc 2.38 or later.
 
 ## Private networks and air-gapped machines
 

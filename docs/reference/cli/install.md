@@ -20,14 +20,16 @@ A run does the following, in order:
 1. Re-exec into the envy version the manifest pins.
 2. Wait for any other `envy install` of the same manifest to finish. One install
    of a manifest runs at a time.
-3. Under `@envy deploy "true"`, stamp the bin directory. envy refreshes the
-   `.luarc.json` type paths, then writes the bootstrap scripts and one product
-   script per `script` product for each OS that `@envy platforms` declares. It
-   deletes its own files for any OS the directive leaves out. Stamping from
-   `install` requires envy 0.9.0.
+3. Stamp the bin directory. envy refreshes the `.luarc.json` type paths, then
+   writes the bootstrap scripts and one product script per `script` product for
+   each OS that `@envy platforms` declares. It deletes its own files for any OS
+   the directive leaves out.
 4. Install every target package concurrently, skipping anything already cached.
-   A package the manifest [vendors](/concepts/vendoring) also gets its copy in
-   the project tree made or checked, as the last step of its own pipeline.
+   A package that installs fresh must contain every
+   [product](/concepts/specs/products#envy-checks-that-products-exist) it
+   declares for this OS. A package the manifest [vendors](/concepts/vendoring)
+   also gets its copy in the project tree made or checked, as the last step of
+   its own pipeline.
 5. On a whole-manifest run, prune product scripts no product or
    [command](/concepts/environment/commands) names, and report
    [package state](./state.md) no package on this host uses.
@@ -38,9 +40,9 @@ A run does the following, in order:
 The bin directory is stamped before any package builds, so a build step finds
 its dependencies' products by bare name.
 
-Under `@envy deploy "true"`, other commands that run a package's phases (`bin`,
-`product <name>`, `package`, `export`, `vendor`, and `import`) first create any
-product script missing for their graph. Only `install` updates or deletes one.
+Other commands that run a package's phases (`bin`, `product <name>`, `package`,
+`export`, `vendor`, and `import`) first create any product script missing for
+their graph. Only `install` updates or deletes one.
 
 ## Usage
 
@@ -59,22 +61,13 @@ envy install --sync-only [--manifest=<path>] [--subproject]
 | `--sync-only` | Stamp the bin directory and install nothing, apart from what a spec fetch needs. Requires envy 0.9.0. |
 | `--ignore-depot` | Ignore the [package depot](/concepts/depots) and build from source. Env: `ENVY_IGNORE_DEPOT`. |
 
-Stamping needs `@envy bin`, which names the directory, and `@envy platforms`,
+`install` needs `@envy bin`, which names the directory, and `@envy platforms`,
 which names the OSs it serves: `"posix"`, `"windows"`, or `"all"`. envy creates
-the directory if it is missing. A manifest that stamps without the directive is
-an error:
+the directory if it is missing. A manifest without `@envy platforms` is an
+error, with or without `--sync-only`:
 
 ```text
-Error: manifest lacks '@envy platforms'; declare the OSs its bin dir serves: '-- @envy platforms "all"' (or "posix", "windows")
-```
-
-Product scripts also need `@envy deploy "true"`. Without it, `install` writes
-nothing into the bin directory. `--sync-only` still restamps the bootstrap
-scripts and warns that deployment is off:
-
-```text
-warning: deployment is disabled in /Users/you/proj/envy.lua
-Add '-- @envy deploy "true"' to enable product script deployment
+error: manifest lacks '@envy platforms'; declare the OSs its bin dir serves: '-- @envy platforms "all"' (or "posix", "windows")
 ```
 
 A query installs the named packages and their dependencies, and only adds

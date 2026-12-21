@@ -40,9 +40,9 @@ tool that shells out to a sibling product finds it.
 
 A phase's `envy.run` and string verbs start from the environment as it was
 before any activation, add the `ENV` of the packages the phase depends on, then
-apply `opts.env`. From envy 0.9.0, under `@envy deploy`, a build phase also gets
-the bin directory on `PATH` behind that `ENV`, so a build script finds products
-by bare name. See [Package Environment](/concepts/environment/package-env).
+apply `opts.env`. From envy 0.9.0, a build phase also gets the bin directory on
+`PATH` behind that `ENV`, so a build script finds products by bare name. See
+[Package Environment](/concepts/environment/package-env).
 
 ### Set for the processes envy starts
 
@@ -51,7 +51,7 @@ Do not set them. Requires envy 0.9.0.
 
 | Variable | Set by | Meaning |
 | --- | --- | --- |
-| `ENVY_PHASE` | A build phase, under `@envy deploy` | The package and phase a build is running. A product script called from the build runs what `{{name}}` would there, with no activation and no install. |
+| `ENVY_PHASE` | A build phase | The package and phase a build is running. A product script called from the build runs what `{{name}}` would there, with no activation and no install. |
 | `ENVY_RUN_INSTALLED` | A [command](/concepts/environment/commands) whose `install` ran | What that install pass covered, and a digest of the manifests and the cache root. A nested command skips the same pass while the digest holds. |
 | `ENVY_RUN_COMMANDS` | A command | The commands running above. A command that calls its own name runs the product of that name. |
 | `ENVY_INSTALLING` | `envy install` | The manifests whose install is in progress above a process. A command a `SETUP` pair runs installs its own closure instead of waiting on that install. |

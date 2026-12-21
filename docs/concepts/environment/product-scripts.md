@@ -60,13 +60,15 @@ Nothing in a product script names the project's location. A moved or re-cloned
 tree keeps working, and a superproject can restamp a subproject's bin directory
 byte for byte.
 
-Three header directives control the bin directory:
+Two header directives control the bin directory:
 
 | Directive | Effect |
 | --- | --- |
 | `@envy bin` | Names the directory. |
-| `@envy platforms` | Names the OSs it serves: `"posix"`, `"windows"`, or `"all"`. Required to write anything there. Requires envy 0.9.0. |
-| `@envy deploy "true"` | Turns product scripts on. Without it, the bin directory holds only the bootstrap scripts. |
+| `@envy platforms` | Names the OSs it serves: `"posix"`, `"windows"`, or `"all"`. Required by `envy install`. Requires envy 0.9.0. |
+
+Every `envy install` writes product scripts. A product opts out with
+[`script = false`](#what-gets-no-script).
 
 ## On Windows
 
@@ -227,9 +229,9 @@ to it.
 ## In builds
 
 From envy 0.9.0, a package's build phases find product scripts by bare name too.
-Under `@envy deploy "true"`, envy puts the bin directory on the phase's `PATH`,
-behind the dependencies' [`ENV`](./package-env.md#in-builds). A Makefile that
-calls `ninja` then runs the ninja the manifest pins.
+envy puts the bin directory on the phase's `PATH`, behind the dependencies'
+[`ENV`](./package-env.md#in-builds). A Makefile that calls `ninja` then runs the
+ninja the manifest pins.
 
 A product script inside a phase runs what [`{{ninja}}`](/concepts/specs/products)
 would, in the phase's environment. It installs nothing and applies no
@@ -255,5 +257,5 @@ value instead. See [Products](/concepts/specs/products).
 - [`envy install`](/reference/cli/install) for writing and pruning the bin directory.
 - [`envy bin`](/reference/cli/bin) for what each product script runs.
 - [Project Commands](./commands.md) for names with your own logic.
-- [Shell Hooks](./shell-hooks.md) and [`envy run`](./envy-run.md), the two alternatives to product scripts.
+- [Shell Hooks](./shell-hooks.md) and [`envy run`](./envy-run.md), which put the bin directory on `PATH`.
 - [Starting a Project](/guides/new-project) for what else to commit.

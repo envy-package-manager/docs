@@ -179,9 +179,8 @@ A package's verbs see the `ENV` of its dependencies. That covers string verbs,
 - **Processes only.** The variables reach processes that `envy.run` and string
   verbs start. Lua's `os.getenv` inside the phase does not see them.
 
-From envy 0.9.0, under `@envy deploy "true"`, the project's bin directory follows
-this `ENV` on the phase's `PATH`. A build script then finds its dependencies'
-products by bare name. See
+From envy 0.9.0, the project's bin directory follows this `ENV` on the phase's
+`PATH`. A build script then finds its dependencies' products by bare name. See
 [Product Scripts](./product-scripts.md#in-builds).
 
 ## Activation never reaches a build

@@ -12,11 +12,10 @@ Terse companion to [Projects & Manifests](/concepts/projects).
 | Directive | Default | Meaning |
 | --- | --- | --- |
 | `bin "<relpath>"` | **required** | Project bin directory, relative to the manifest. |
-| `platforms "posix\|windows\|all"` | none | The OSs the bin directory serves. `posix` is macOS and Linux. Required whenever `envy install` writes the bin directory. Requires envy 0.9.0. |
+| `platforms "posix\|windows\|all"` | none | The OSs the bin directory serves. `posix` is macOS and Linux. Required by `envy install`. Requires envy 0.9.0. |
 | `version "x.y.z"` | resolved dynamically | Pinned envy release, `MAJOR.MINOR.PATCH`. Without it, the bootstrap script takes the latest it can resolve. |
 | `sha256sums "<64 hex>"` | none | sha256 of the release's `SHA256SUMS` file. Requires `version`. |
 | `mirror "<url>"` | GitHub releases | Where to download envy itself. `https://`, `s3://`, and `file://` all work. |
-| `deploy "true\|false"` | `false` | Write product scripts and [command](/concepts/environment/commands) entries into the bin directory. |
 | `root "true\|false"` | `true` | Whether [discovery](/concepts/projects#manifest-discovery) stops here. |
 | `cache-local "<path>"` | none | Project-local cache tree, relative to the manifest. Declaring it makes local the project's default. Requires envy 0.2.0. |
 | `cache-mode "local\|shared"` | implied by `cache-local` | Overrides that implication. Requires envy 0.2.0. |
@@ -34,8 +33,7 @@ reader could see differently.
 - A value may not be empty, start or end with a space, hold a non-ASCII or
   control byte, or hold `!`.
 - A key may appear once.
-- `version` is `MAJOR.MINOR.PATCH`. `root` and `deploy` are `"true"` or
-  `"false"`.
+- `version` is `MAJOR.MINOR.PATCH`. `root` is `"true"` or `"false"`.
 - A comment that starts `@envy` in any other form, such as `--@envy` or an
   unquoted value, is an error rather than a comment.
 - A directive is a comment line before the manifest's first line of Lua. The
@@ -201,10 +199,9 @@ index text, a path to an index file, or an array of `{ url, sha256 }`. See
 
 ```lua title="envy.lua"
 -- @envy schema "1"
--- @envy version "0.9.0"
+-- @envy version "0.9.2"
 -- @envy bin "bin"
 -- @envy platforms "all"
--- @envy deploy "true"
 -- @envy root "true"
 
 BUNDLES = {
@@ -242,7 +239,7 @@ PACKAGES = {
 | Message | Cause |
 | --- | --- |
 | `Manifest missing required '@envy bin' directive.` | No `bin`. |
-| `manifest lacks '@envy platforms'; declare the OSs its bin dir serves` | `envy install` stamps the bin directory and the header names no OSs. Add `-- @envy platforms "all"`, or `"posix"` or `"windows"`. |
+| `manifest lacks '@envy platforms'; declare the OSs its bin dir serves` | `envy install` writes the bin directory and the header names no OSs. Add `-- @envy platforms "all"`, or `"posix"` or `"windows"`. |
 | `install: '@envy platforms "windows"' excludes this host's OS (darwin)` | This machine's OS is not one the project serves. Widen the directive to work on the project here. |
 | `unknown '@envy' directive 'x'` | A misspelled key, under the envy the manifest pins. Another envy only warns. |
 | `'@envy x' appears twice; give it once` | Each key may appear once. |
@@ -255,7 +252,7 @@ PACKAGES = {
 | `Package with 'bundle' field requires 'spec' field` | A bundle entry needs the spec identity. |
 | `Bundle alias 'x' not found in BUNDLES table for spec '...'` | Typo, or the alias is declared in a different manifest. |
 | `'@envy sha256sums' requires '@envy version'` | Add the version, or drop the pin. |
-| `warning: deployment is disabled in <manifest>` | `envy install --sync-only` ran with `deploy` absent or false, so no product scripts were written. |
+| `'@envy deploy' directive removed: install always stamps product scripts; delete it` | The header still has a `deploy` line. From envy 0.9.2, `envy install` always writes product scripts. Delete the line. Another envy only warns. |
 | `PACKAGES[1]: platforms: unknown platform 'macos'` | A platform name envy does not know. Use `darwin`, `linux`, or `windows`, optionally with `-x86_64` or `-arm64`. |
 | `package 'x' asks to be vendored, but the manifest sets no VENDOR_ROOT` | `vendor = true` with no `VENDOR_ROOT`. Add the global, or give the entry a path. |
 | `vendor destination collision: 'a' and 'b' both vendor to <dir>` | Two explicit paths naming one directory. Derived names escalate instead. |
