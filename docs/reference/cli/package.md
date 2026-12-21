@@ -44,9 +44,9 @@ naming a package that is not cache-managed. A
 [user-managed](/concepts/specs/user-managed) package has no cache tree to print.
 
 From envy 0.9.0, `package` refuses on a host whose OS
-[`@envy platforms`](../manifest.md) leaves out. Under `@envy deploy "true"`, it
-first writes any product scripts the bin directory is missing for the package's
-graph. It never updates or deletes one. That is [`install`](./install.md)'s job.
+[`@envy platforms`](../manifest.md) leaves out. It first writes any product
+scripts the bin directory is missing for the package's graph. It never updates
+or deletes one. That is [`install`](./install.md)'s job.
 
 ## Examples
 

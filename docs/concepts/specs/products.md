@@ -261,17 +261,18 @@ end
 ### Bare names on `PATH`
 
 A build often runs scripts the spec did not write, such as a Makefile or a
-project's own Python, which call tools by bare name. From envy 0.9.0, when the
-manifest stamps product scripts (`@envy deploy "true"` and `@envy platforms`),
-envy puts the project's bin directory on `PATH` for `FETCH`, `STAGE`, `BUILD`,
-and `INSTALL`, behind the `PATH` of the dependencies' `ENV`. A Makefile calling
+project's own Python, which call tools by bare name. From envy 0.9.0, envy puts
+the project's bin directory on `PATH` for `FETCH`, `STAGE`, `BUILD`, and
+`INSTALL`, behind the `PATH` of the dependencies' `ENV`. A Makefile calling
 `ninja` then runs the ninja that `{{ninja}}` would. It runs in the build's own
 environment, with no activation and no install.
 
 A name the phase may not run is whatever `PATH` finds past the bin directory,
 as if no script were there. That covers a product outside the closure and the
 package's own product before `INSTALL` writes it. Spec fetches, SETUP pairs, and
-packages that build during resolution do not get the bin directory.
+packages that build during resolution do not get the bin directory. Neither
+does a build run from a variant manifest, such as `--manifest ci.lua`, whose bin
+directory has no `envy.lua` above it, since every script there would fail.
 
 A build that records where it found a tool records the bin directory. Hand such
 a build the path instead:
@@ -279,6 +280,28 @@ a build the path instead:
 ```lua
 BUILD = [[./Configure PERL={{perl}} && make -j]]
 ```
+
+## envy checks that products exist
+
+From envy 0.9.2, a package that installs must contain its products. After
+`INSTALL`, every path product this OS gets must exist in the package directory
+as written. On Windows the value includes the extension, which is why
+executables add `envy.EXE_EXT`. A missing product fails the package, and
+envy names every one it could not find:
+
+```text
+error: local.hello@r0: product 'greeting' names share/greeting.txt, which INSTALL did not produce
+local.hello@r0: product 'hello' names bin/helo, which INSTALL did not produce
+```
+
+The package stays uninstalled, so the next run builds it again. A
+[command](#commands) function is checked too: each argument it returns under
+`pkg_dir` must exist, unless the argument holds a glob character or a path-list
+separator.
+
+envy checks only what it builds. A cache hit, a [depot](../depots.md) import,
+and [`envy import`](../../reference/cli/import.md) are trusted. Products for
+other OSs and [user-managed](./user-managed.md) values are not checked.
 
 ## Resolution rules
 

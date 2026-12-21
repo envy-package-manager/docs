@@ -239,14 +239,11 @@ A function's result is checked each time it runs.
 
 ## In the bin directory
 
-Under `@envy deploy "true"`, `envy install` writes a product script for every
-command, for each OS that `@envy platforms` declares. A command's own
-`platforms` do not change which files exist. Off its platforms the file is there
-and does nothing. Two names that differ only by case are an error, since macOS
-and Windows file systems would keep one file for both.
-
-Without `@envy deploy "true"`, nothing is written. `envy bin <name>` still runs
-the command.
+`envy install` writes a product script for every command, for each OS that
+`@envy platforms` declares. A command's own `platforms` do not change which
+files exist. Off its platforms the file is there and does nothing. Two names
+that differ only by case are an error, since macOS and Windows file systems
+would keep one file for both. `envy bin <name>` runs the command too.
 
 ## See also
 

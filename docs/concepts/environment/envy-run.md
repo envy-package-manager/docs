@@ -44,31 +44,24 @@ Your command's exit status becomes envy's, with no translation. On POSIX envy
 and the bin directory always lands first.
 
 That list is short on purpose. `run` installs nothing itself and writes nothing
-to the bin directory. What it does is make `envy` callable by name and tell the child where the project
-is, so the child can resolve what it needs:
+to the bin directory. The bin directory already holds the project's
+[product scripts](./product-scripts.md) and [commands](./commands.md), so the
+child calls tools by name and each one installs on first use. `envy run make -j`
+lets a Makefile call `cmake` and `ninja` directly.
+
+`envy` is on `PATH` too, and `ENVY_PROJECT_ROOT` says where the project is. A
+script that needs a tool's path rather than the tool asks envy for it:
 
 ```bash title="scripts/build.sh"
 #!/usr/bin/env bash
 set -euo pipefail
-CMAKE="$(envy product cmake)"
-NINJA="$(envy product ninja)"
-"$CMAKE" -G Ninja -DCMAKE_MAKE_PROGRAM="$NINJA" -S "$ENVY_PROJECT_ROOT" -B build
-"$CMAKE" --build build
+cmake -G Ninja -DCMAKE_MAKE_PROGRAM="$(envy product ninja)" -S "$ENVY_PROJECT_ROOT" -B build
+cmake --build build
 ```
 
 ```bash
 envy run ./scripts/build.sh
 ```
-
-Those `envy product` calls install what they name, on demand. A project can
-therefore have no product scripts at all and still have a working entry point,
-which is why `run` is the natural fit for projects that leave `@envy deploy`
-off.
-
-If a project *does* have [product scripts](./product-scripts.md), `run` makes
-them visible too, since they live in the same bin directory. `envy run make -j`
-then lets a Makefile call `cmake` by name. The same goes for
-[project commands](./commands.md).
 
 ## `--activate`
 
@@ -93,20 +86,29 @@ commands that are not products, such as a script that calls several tools.
 ## Anchoring
 
 Which project you get is [discovery](/concepts/projects#manifest-discovery), with
-one addition: if the first argument is an existing file, discovery starts from
-that file's directory rather than from your working directory.
+two additions. If the first argument is an existing file, discovery starts from
+that file's directory rather than from your working directory:
 
 ```bash
 cd ~
 envy run ~/work/firmware/scripts/build.sh    # firmware's project, not $HOME's
 ```
 
-Use `--` to be explicit, which also handles the case where the script is not the
-first argument:
+For a script that runs through an interpreter, put `--` between the two. envy
+starts discovery from the script's directory and drops the `--`:
 
 ```bash
-envy run -- ./scripts/build.sh --release
+envy run python3 -- ~/work/app/tools/codegen.py --out generated/
 ```
+
+That is the command a `#!/usr/bin/env -S envy run python3 --` first line
+produces, so such a script runs in its own project from any directory. It needs
+`envy` on `PATH`, as in an activated shell. Windows does not read the line.
+
+From envy 0.9.2, only a `--` right after the program means this. A later `--`
+belongs to the program, so `envy run cargo test -- --nocapture` passes it to
+cargo. A `--` right after `run` ends envy's own options, and the rest runs as
+written.
 
 If a bare `envy run` cannot find a manifest, the error suggests `--` for
 this reason.

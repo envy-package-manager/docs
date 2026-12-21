@@ -9,9 +9,11 @@ Produce the final package directory: the `pkg/` tree that gets cached, shared
 between projects, published to [depots](../depots.md), and resolved into by
 [products](./products.md).
 
-Once `INSTALL` succeeds, envy writes the completion marker and the package is
-immutable. Consumers resolve into it from then on, and nothing edits it in
-place. Work that has to touch the machine belongs in [SETUP](./setup.md).
+Once `INSTALL` succeeds, envy checks that the package holds every
+[product](./products.md#envy-checks-that-products-exist) it declares (envy
+0.9.2+). Then it writes the completion marker and the package is immutable.
+Consumers resolve into it from then on, and nothing edits it in place. Work that
+has to touch the machine belongs in [SETUP](./setup.md).
 
 ## The three shapes
 

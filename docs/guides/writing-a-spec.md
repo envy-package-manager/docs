@@ -170,6 +170,12 @@ PRODUCTS = {
 Both shapes are common, because a build system usually wants the directory and a
 dependency edge wants the file.
 
+envy checks each path when the package installs. A product the package does not
+contain fails the install and names the path, so a typo surfaces here rather
+than in a consumer. On Windows that includes the extension, which is why `rg`
+gets `envy.EXE_EXT`. See
+[Products](/concepts/specs/products#envy-checks-that-products-exist).
+
 ## 6. Build from source when you must
 
 If no prebuilt archive exists, add `BUILD` and `INSTALL`:
@@ -209,11 +215,10 @@ before the shell runs it. The dependency edge makes the name legal, and
 guarantees cmake is installed before `BUILD` runs. A placeholder with no edge
 behind it is an error that names the `{ product = "cmake" }` dependency to add.
 
-In a project with `@envy deploy "true"`, the build also finds those products by
-bare name on `PATH`, so a Makefile that calls `ninja` gets the pinned one. Use a
-placeholder wherever the build records the tool's location, as
-`-DCMAKE_MAKE_PROGRAM` does. On a machine with neither tool, the first
-`brotli --version` installs all three:
+The build also finds those products by bare name on `PATH`, so a Makefile that
+calls `ninja` gets the pinned one. Use a placeholder wherever the build records
+the tool's location, as `-DCMAKE_MAKE_PROGRAM` does. On a machine with neither
+tool, the first `brotli --version` installs all three:
 
 ![A terminal session. brotli is not installed. Inside the project, brotli
 --version downloads cmake and ninja, streams the brotli build log, and prints

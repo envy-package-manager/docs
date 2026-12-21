@@ -73,7 +73,7 @@ $
 ```
 
 That means it succeeded. A package prints a line only if it did something, and
-the deploy summary appears only when a product script was written or pruned, so
+the `deploy:` summary appears only when a product script was written or pruned, so
 a project that is already correct has nothing to report. Redirect the output to a
 file and every package prints its outcome again, which is what keeps CI logs
 complete. See [a run with no work is
@@ -81,11 +81,10 @@ silent](../reference/observability.md#a-run-with-no-work-is-silent).
 
 ## The bin directory
 
-`install` writes the bin directory only when the manifest header says
-`@envy deploy "true"`. Without that line it installs packages and leaves the
-work tree alone. `@envy platforms` names the operating systems the bin directory
-serves, so a macOS run writes the Windows product scripts too when the project
-declares `"all"`.
+`install` writes a product script into the bin directory for every product and
+[command](/concepts/environment/commands). `@envy platforms` names the operating
+systems the bin directory serves, so a macOS run writes the Windows product
+scripts too when the project declares `"all"`.
 
 To refresh the bin directory without installing anything, restamp it:
 

@@ -38,9 +38,9 @@ restore or say `--all`. A bare `envy vendor` is an error, because the command
 deletes directories and "everything" is not a safe thing to assume you meant.
 
 From envy 0.9.0, `vendor` refuses on a host whose OS
-[`@envy platforms`](../manifest.md) leaves out. Under `@envy deploy "true"`, it
-first writes any product scripts the bin directory is missing for the packages
-it runs. It never updates or deletes one.
+[`@envy platforms`](../manifest.md) leaves out. It first writes any product
+scripts the bin directory is missing for the packages it runs. It never updates
+or deletes one.
 
 ## What it touches
 

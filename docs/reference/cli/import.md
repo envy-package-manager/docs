@@ -56,9 +56,9 @@ gets the same treatment. A single-archive import is unverified, because its
 filename is the only claim made about it.
 
 The index and directory modes load the manifest, so they refuse on a host
-whose OS [`@envy platforms`](../manifest.md) leaves out. Under
-`@envy deploy "true"`, they first write any product scripts the bin directory is
-missing for the packages they install. They never update or delete one.
+whose OS [`@envy platforms`](../manifest.md) leaves out. They first write any
+product scripts the bin directory is missing for the packages they install. They
+never update or delete one.
 
 ## Examples
 

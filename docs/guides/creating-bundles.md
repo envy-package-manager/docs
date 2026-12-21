@@ -63,6 +63,21 @@ warning.
 That rule means a bundle cannot promise one identity and deliver a spec that
 claims another.
 
+## Specs that depend on each other
+
+A spec names a sibling in the same bundle with `bundle = true`, so the bundle's
+ref covers both and the entry repeats no `source`:
+
+```lua title="specs/ninja.lua"
+DEPENDENCIES = {
+  { product = "cmake",
+    weak = { spec = "acme.cmake@r0", bundle = true, options = { version = "4.4.0" } } },
+}
+```
+
+The project's own `cmake` wins when it has one. Requires envy 0.9.2. See
+[Bundles](../concepts/dependencies/bundles.md#specs-that-depend-on-each-other).
+
 ## Consuming it
 
 ```lua title="envy.lua"

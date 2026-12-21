@@ -24,12 +24,11 @@ Four tiers, all visible in one file:
 
 ```lua title="envy.lua"
 -- @envy schema "1"
--- @envy version "0.9.0"                                          -- 1
+-- @envy version "0.9.2"                                          -- 1
 -- @envy sha256sums "a17e9c4fbb2d1e07c5a9f0d3e8b47c61f2a09d5e4c3b8a7f6e5d4c3b2a1908f7e"
 -- @envy mirror "https://envy-mirror.acme.example"
 -- @envy bin "bin"
 -- @envy platforms "all"
--- @envy deploy "true"
 
 BUNDLES = {
   envy = {
@@ -213,9 +212,9 @@ qualifier.
   before it runs a verb (envy 0.6.0+), so building from an activated shell is the
   same as building from a plain one. `envy run` and the shell hook pass your own
   variables through. From envy 0.9.0, a build also finds the project's product
-  scripts on `PATH` under `@envy deploy`, so a Makefile's bare `cmake` runs the
-  pinned one. A build that records where it found a tool records the bin
-  directory, so hand such a build a path with a `{{cmake}}` placeholder instead.
+  scripts on `PATH`, so a Makefile's bare `cmake` runs the pinned one. A build
+  that records where it found a tool records the bin directory, so hand such a
+  build a path with a `{{cmake}}` placeholder instead.
 
 ## A checklist for teams
 

@@ -16,7 +16,6 @@ demo_project "$proj" <<LUA
 -- @envy schema "1"
 -- @envy bin "bin"
 -- @envy platforms "all"
--- @envy deploy "true"
 -- @envy root "true"
 
 BUNDLES = {

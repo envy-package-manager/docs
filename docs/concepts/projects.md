@@ -25,12 +25,11 @@ where the bin directory is.
 
 ```lua title="envy.lua"
 -- @envy schema "1"
--- @envy version "0.9.0"
+-- @envy version "0.9.2"
 -- @envy sha256sums "a17e9c4f...c93f"
 -- @envy mirror "https://envy-mirror.acme.example"
 -- @envy bin "bin"
 -- @envy platforms "all"
--- @envy deploy "true"
 -- @envy root "true"
 ```
 
@@ -40,8 +39,7 @@ where the bin directory is.
 | `version "x.y.z"` | recommended | The envy release this project runs. If absent, the project floats to the latest release. |
 | `sha256sums "<64 hex>"` | no | The sha256 of that release's `SHA256SUMS` file. Bootstrap verifies every envy binary it downloads against it. Requires `version`. A pin names one release, so envy rejects the combination rather than stop verifying when the version is resolved dynamically. |
 | `bin "<relpath>"` | yes | The project's bin directory, relative to the manifest. Holds the committed bootstrap scripts and any [product scripts](./environment/product-scripts.md). |
-| `platforms "posix\|windows\|all"` | yes, to write the bin dir | The OSs the bin directory serves. `envy install` writes scripts for each and deletes envy's own for any other. See [one manifest, three platforms](#one-manifest-three-platforms). Requires envy 0.9.0. |
-| `deploy "true\|false"` | no (default: off) | Whether `envy install` writes [product scripts](./environment/product-scripts.md) and [command](./environment/commands.md) entries into the bin dir. |
+| `platforms "posix\|windows\|all"` | yes, for `envy install` | The OSs the bin directory serves. `envy install` writes the bootstrap script, [product scripts](./environment/product-scripts.md), and [command](./environment/commands.md) entries for each, and deletes envy's own for any other. See [one manifest, three platforms](#one-manifest-three-platforms). Requires envy 0.9.0. |
 | `root "true\|false"` | no (default: true) | Superproject boundary. `false` means discovery keeps searching upward. See [discovery](#manifest-discovery). |
 | `mirror "<url>"` | no | Where to download envy releases from, `https://` or `s3://`. `ENVY_MIRROR` overrides it. |
 | `cache-local "<path>"` | no | Keep this project's packages in a tree inside it, relative to the manifest. See [The Cache](./cache.md#where-the-root-lives). |
@@ -150,12 +148,11 @@ from a bundle, project-local specs from disk, and one spec from a URL.
 
 ```lua title="envy.lua"
 -- @envy schema "1"
--- @envy version "0.9.0"
+-- @envy version "0.9.2"
 -- @envy sha256sums "a17e9c4fbb2d1e07c5a9f0d3e8b47c61f2a09d5e4c3b8a7f6e5d4c3b2a1908f7e"
 -- @envy mirror "https://envy-mirror.acme.example"
 -- @envy bin "bin"
 -- @envy platforms "all"
--- @envy deploy "true"
 -- @envy root "true"
 
 -- Prebuilt artifacts, when the depot has them for this platform. Optional.
@@ -262,8 +259,9 @@ The anchor is chosen by this precedence, most specific first:
 `--subproject` means "the manifest nearest to where I stand", so it ignores an
 injected `--project` and stops the walk at the first `envy.lua` it finds,
 `@envy root` and all. [`envy run`](../reference/cli/run.md) additionally infers
-an anchor from the script it is given, either the path after a `--` sentinel or
-a first argument that names an existing file, and `--project` outranks both.
+an anchor from the script it is given, either the script in
+`envy run <interpreter> -- <script>` or a first argument that names an existing
+file, and `--project` outranks both.
 
 Which project won is a [trace](../reference/observability.md) event rather than
 a log line:
@@ -312,10 +310,9 @@ instead of letting each subproject form its own project.
 
 ```lua title="libs/firmware-common/envy.lua"
 -- @envy schema "1"
--- @envy version "0.9.0"
+-- @envy version "0.9.2"
 -- @envy bin "bin"
 -- @envy platforms "all"
--- @envy deploy "true"
 -- @envy root "false"          -- a subproject, not a project boundary
 
 BUNDLES = { envy = { identity = "envy.package-specs@r3",
@@ -331,10 +328,9 @@ PACKAGES = {
 
 ```lua title="envy.lua (the superproject root)"
 -- @envy schema "1"
--- @envy version "0.9.0"
+-- @envy version "0.9.2"
 -- @envy bin "bin"
 -- @envy platforms "all"
--- @envy deploy "true"
 -- @envy root "true"
 
 local fwc = envy.subproject("libs/firmware-common")

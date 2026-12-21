@@ -144,10 +144,9 @@ Package the interpreter, then name it with the `{ DEPENDS, SHELL }` form:
 
 ```lua title="envy.lua"
 -- @envy schema "1"
--- @envy version "0.9.0"
+-- @envy version "0.9.2"
 -- @envy bin "bin"
 -- @envy platforms "all"
--- @envy deploy "true"
 
 BUNDLES = {
   envy = {

@@ -26,11 +26,10 @@ A shared subproject carries a real manifest, marked as not a root:
 
 ```lua title="libs/common/envy.lua"
 -- @envy schema "1"
--- @envy version "0.9.0"
+-- @envy version "0.9.2"
 -- @envy sha256sums "e4ae5d39...df50"
 -- @envy bin "bin"
 -- @envy platforms "all"
--- @envy deploy "true"
 -- @envy root "false"
 
 BUNDLES = {
@@ -53,11 +52,10 @@ The root loads it as a subproject and adds what only the top level needs:
 
 ```lua title="envy.lua"
 -- @envy schema "1"
--- @envy version "0.9.0"
+-- @envy version "0.9.2"
 -- @envy sha256sums "e4ae5d39...df50"
 -- @envy bin "bin"
 -- @envy platforms "all"
--- @envy deploy "true"
 -- @envy root "true"
 
 local common = envy.subproject("libs/common")
@@ -212,8 +210,8 @@ different envy versions. Keep them equal in practice, and remember
 [`envy use`](../reference/cli/use.md) edits one manifest at a time:
 
 ```bash
-envy use 0.9.0
-cd libs/common && envy use 0.9.0 --subproject
+envy use 0.9.2
+cd libs/common && envy use 0.9.2 --subproject
 ```
 
 When the superproject loads the subproject, envy runs the version the root pins.
@@ -238,7 +236,7 @@ envy joins, and its header does nothing:
 
 | Directive in a subproject's manifest | Effect |
 | --- | --- |
-| `bin`, `deploy`, `platforms` | None. Product scripts go into the root's bin directory, for the OSs the root declares. |
+| `bin`, `platforms` | None. Product scripts go into the root's bin directory, for the OSs the root declares. |
 | `cache-local`, `cache-mode`, `state-dir` | None. One cache tree per run, from the root header. |
 | `version`, `sha256sums`, `mirror` | None, beyond the version check above. The launchers read the root header only. |
 | `root` | None. Discovery never sees the file. |

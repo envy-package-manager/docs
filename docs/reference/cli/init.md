@@ -19,7 +19,7 @@ different release instead, and [`envy use`](./use.md) retargets afterwards.
 ```
 envy init <project-dir> <bin-dir> --platform=posix|windows|all
           [--envy-version=<x.y.z>] [--mirror=<url>] [--pin-sums]
-          [--deploy=true|false] [--root=true|false]
+          [--root=true|false]
 ```
 
 ## Arguments and flags
@@ -32,7 +32,6 @@ envy init <project-dir> <bin-dir> --platform=posix|windows|all
 | `--envy-version <x.y.z>` | Initialize the project at this release instead of the running binary's. See [below](#initializing-at-another-version). |
 | `--mirror <url>` | Stamp `@envy mirror`, an `https://` or `s3://` prefix to download envy releases from instead of GitHub. Validated before anything is written. Also where `--envy-version` downloads from, since the flag's value is the mirror the project is about to get. |
 | `--pin-sums` | Fetch the release's `SHA256SUMS`, hash it, and stamp `@envy sha256sums`, so bootstrap verifies every envy binary it downloads. Runs after the `--envy-version` handoff, so the pin describes the version actually stamped. |
-| `--deploy true\|false` | Stamp `@envy deploy`. `true` enables [product script](/concepts/environment/product-scripts) deployment. Defaults to `true`, so a bare `init` stamps `@envy deploy "true"`. Pass `false` for a project that reaches its tools some other way. |
 | `--root true\|false` | Stamp `@envy root`. Defaults to `true`. Use `false` for a subproject manifest inside a larger tree. |
 
 ## What it writes
@@ -64,19 +63,17 @@ The manifest it writes starts with the header and an empty package list:
 ```lua title="envy.lua"
 -- envy.lua - Project manifest
 -- @envy schema "1"
--- @envy version "0.9.0"
+-- @envy version "0.9.2"
 -- @envy bin "bin"
 -- @envy platforms "all"
--- @envy deploy "true"
 -- @envy root "true"
 
 PACKAGES = {
 }
 ```
 
-Both `@envy deploy` and `@envy root` are always stamped, because both default
-to `true`. A hand-written manifest that omits them behaves differently: an absent
-`deploy` means deployment is off, and an absent `root` is treated as a root.
+`@envy root` is always stamped. A hand-written manifest that omits it behaves
+the same, because an absent `root` is treated as a root.
 
 `init` runs once per project. A directory that already holds `envy.lua` is an
 error, and the message names the commands that change an existing project:
@@ -119,7 +116,7 @@ and the extracted type definitions all come from it rather than from whichever
 envy happened to be on `PATH`:
 
 ```bash
-/tmp/envy init . ./bin --platform all --envy-version 0.9.0 --pin-sums
+/tmp/envy init . ./bin --platform all --envy-version 0.9.2 --pin-sums
 ```
 
 The release is downloaded if the cache lacks it. The flag is handled by the
