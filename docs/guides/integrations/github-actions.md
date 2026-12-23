@@ -8,7 +8,7 @@ title: GitHub Actions
 There is no setup action to install, and no `envy` to put on `PATH`. A repo that
 committed its bootstrap script and its product scripts already has everything CI
 needs.
-Check out, restore the cache, and run the tools.
+Check out, restore the cache, install, and build.
 
 ## The minimal job
 
@@ -31,19 +31,25 @@ jobs:
           restore-keys: |
             envy-${{ runner.os }}-${{ runner.arch }}-
 
+      - run: ./bin/envy install
       - run: ./bin/cmake -S . -B build
       - run: ./bin/cmake --build build
 ```
 
-Note what is missing. There is no `envy install` step. `./bin/cmake` is a
-[product script](/concepts/environment/product-scripts) that hands the call to
-`bin/envy`, which downloads the pinned envy on first use and installs cmake on
-demand. Anything the build touches installs the same way, so the job lists the
-tools it runs rather than a provisioning sequence.
+`./bin/envy` downloads the pinned envy on first use. `install` then installs
+every package the manifest requests, before the build starts. The downloads get
+their own step in the log, with their own timing, and a failed download fails
+that step instead of the build.
 
-Add an explicit `./bin/envy install` step when you want the install to be its own
-timed step that fails on its own. It installs every package the manifest
-requests, and rewrites any product script that is out of date.
+A project whose [commands](/concepts/environment/commands) give `cmake` an
+`install = true` gets the same install from `./bin/cmake`. The separate step
+still gives the downloads their own place in the log.
+
+The build would work without it. `./bin/cmake` is a
+[product script](/concepts/environment/product-scripts), and it installs cmake on
+demand. A parallel build starts several tools at once, though, and their install
+output lands in the build log mixed with the compiler's. See [Install before the
+build starts](./build-systems.md#install-before-the-build-starts).
 
 ## Caching the envy cache
 
