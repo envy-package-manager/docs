@@ -34,7 +34,8 @@ Each `{{name}}` is a product. The three entries show the three common jobs:
 
 - `cmake` has no `run`, so it runs the cmake product. `install = true` installs
   the whole project first, so a fresh clone's first `cmake` call sets up
-  everything the build will look for.
+  everything the build will look for. See [Install before the build
+  starts](/guides/integrations/build-systems#install-before-the-build-starts).
 - `configure` is a new name for one cmake invocation. `cwd = "."` runs it at the
   project root, wherever the caller stands.
 - `lint` is a script in the manifest's shell. It stops at the first step that

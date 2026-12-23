@@ -52,9 +52,8 @@ Two things to know about that output:
   stderr, so JSON on stdout parses either way. `-q` keeps them out of your build
   log. A cache hit prints nothing.
 - **`--json` does not install.** It computes where each product will be from the
-  resolved graph. Run [`envy install`](../../reference/cli/install.md) before a
-  build that needs the files, which a [build entry point](#a-build-entry-point)
-  below does for you.
+  resolved graph. [Install before the build
+  starts](#install-before-the-build-starts) so the files exist.
 
 ## CMake
 
@@ -234,27 +233,61 @@ symbols:
 VENDOR = { "include/**", "src/**", "LICENSE" }
 ```
 
-## A build entry point
+## Install before the build starts
 
-The patterns above assume packages are installed. Rather than asking everyone to
-remember that, declare [commands](/concepts/environment/commands) in the root
-manifest. Each gets an entry in the bin directory, like a product, and
-`install = true` runs `envy install` before the tool starts:
+Run [`envy install`](../../reference/cli/install.md) before the build system
+starts any tools.
+
+Product scripts install their packages on demand, so a build that skips this
+step can still work. A parallel build makes that messy. Ninja, Siso, and
+`make -j` start several tools at once. On a cold cache, each of those calls
+installs its own package, and their download and install lines land in the build
+log mixed with each other and with compiler output. A build that reads paths
+from `envy product --json` can fail outright. That form installs nothing, so the
+build can call a tool before its package exists.
+
+An `envy install` with nothing to do takes a fraction of a second and prints
+nothing on a terminal. When there is work, it installs every package the
+manifest requests before the build starts, so the build log holds only the
+build. Run it unconditionally, rather than trying to detect when it is needed.
+
+### Put the install in the build tools' names
+
+Rather than asking everyone to remember `envy install`, give it to the commands
+people already type. A root manifest's [`COMMANDS`](/concepts/environment/commands)
+can take a product's name, and `install = true` runs a whole `envy install`
+before the tool starts:
 
 ```lua title="envy.lua"
 COMMANDS = {
   cmake = { install = true },
-  build = { install = true, run = { "{{ninja}}", "-C", envy.PROJECT_ROOT .. "/out" } },
+  ninja = { install = true },
 }
 ```
 
-`cmake` has no `run`, so it runs the cmake product. Before that, the install
-brings the whole project up to date. A configure on a fresh clone therefore
-installs every package first, including the ones the configure looks for.
-`build` runs ninja with the caller's arguments appended, so `build tests` builds
-one target. The
-install is fast when everything is cached, so paying it on every build is
-cheaper than debugging a stale one. Requires envy 0.9.0.
+Neither entry has a `run`, so each runs the product of the same name with the
+caller's arguments. On a fresh clone, `cmake -S . -B out -G Ninja` installs
+every package and then configures. `ninja -C out` does the same before it
+builds. CI calls the same names and gets the same install. Requires envy 0.9.0.
+
+CMake finds `ninja` in the bin directory and records it as its make program, so
+`cmake --build out` installs first too. A command called from inside another
+command's tool skips an install the outer one already covered.
+
+A `run` list can add arguments as it forwards. This `gn` always tells GN which
+Python and Ninja to use:
+
+```lua title="envy.lua"
+COMMANDS = {
+  gn = { install = true,
+         run = { "{{gn}}", "--script-executable={{python3}}",
+                 "--ninja-executable={{ninja}}" } },
+  ninja = { install = true },
+}
+```
+
+Outside the manifest, put `envy install` on the first line of a build script, or
+in its own step at the start of a [CI job](./github-actions.md).
 
 ## Build systems inside a spec
 
@@ -315,6 +348,8 @@ no `call` and no `.bat` lookup to run one.
 
 ## Rules
 
+- **Install first.** Run `envy install` before the build starts any tools, not
+  during the build.
 - **Never hardcode a cache path.** They contain a hash of the identity and
   options, so they move whenever a version or option changes. Always go through
   `envy product` or [`envy package`](../../reference/cli/package.md).
@@ -331,6 +366,6 @@ no `call` and no `.bat` lookup to run one.
 
 - [`envy product`](../../reference/cli/product.md) and [`envy package`](../../reference/cli/package.md)
 - [Product Scripts](/concepts/environment/product-scripts) for the bin directory
-- [Project Commands](/concepts/environment/commands) for build entry points
+- [Project Commands](/concepts/environment/commands) for commands that install before a build
 - [`envy run`](../../reference/cli/run.md) for running a tool with no product script
 - [Vendoring](/concepts/vendoring) for builds that need their inputs in the tree

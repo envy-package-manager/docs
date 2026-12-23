@@ -53,8 +53,10 @@ $ envy install
 ```
 
 One line per package. Reach for it after editing the manifest, before going
-offline, and in CI when you want the job to fail at install rather than
-mid-compile.
+offline, and as the first step of every build. A parallel build that installs
+tools on demand mixes their install output into the build log. Installing first
+keeps that output out of the build log. See [Install before the build
+starts](../guides/integrations/build-systems.md#install-before-the-build-starts).
 
 `install` also keeps the bin directory current. When a manifest edit adds,
 removes, or renames a product, it writes or prunes the product scripts before

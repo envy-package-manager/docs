@@ -10,10 +10,12 @@ directory current. Run it after editing the manifest, and whenever you are
 unsure. It is idempotent and incremental, and on a terminal a run with nothing
 to do [says nothing](../observability.md#a-run-with-no-work-is-silent).
 
-A fresh clone does not need it. The committed
+Running one tool in a fresh clone does not need it. The committed
 [product scripts](/concepts/environment/product-scripts) bootstrap envy and
-install what they need on first call, so `install` is for installing everything
-up front and for maintaining the bin directory.
+install what they need on first call. Run `install` as the first step of a
+build, so every package is in place before the build starts any tools. See
+[Install before the build
+starts](/guides/integrations/build-systems#install-before-the-build-starts).
 
 A run does the following, in order:
 
@@ -165,8 +167,8 @@ directory in place, byte for byte identical to a standalone clone.
 envy install
 ```
 
-Running a tool would install it on demand, so this is for when you want the
-whole manifest resolved now.
+Running a tool would install it on demand. This installs the whole manifest
+now, which is what a build's first step wants.
 
 ### To pick up a package you just added to the manifest
 

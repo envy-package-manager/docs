@@ -19,8 +19,7 @@ cd firmware
 ./bin/cmake --version
 ```
 
-That is the whole procedure. There is no install step and no `envy install` to
-run first. The first call does the work:
+Running a tool needs no setup step. The first call does the work:
 
 1. `bin/cmake` is a committed [product script](/concepts/environment/product-scripts)
    that hands the call to `bin/envy`.
@@ -28,13 +27,18 @@ run first. The first call does the work:
    release into the cache.
 3. envy installs cmake, and cmake runs.
 
-Later calls skip straight to the last step. The first call installs only what
-that tool needs, not the whole manifest, so trying one tool in an unfamiliar
-repo is cheap.
+Later calls skip straight to the last step. On its own, a product script
+installs only what its tool needs, not the whole manifest, so trying one tool in
+an unfamiliar repo is cheap.
 
-[`envy install`](/reference/cli/install) installs everything up front rather than
-on demand, and keeps the bin directory current after a manifest edit. Using a
-project that is already set up does not require it.
+Building the project is up to the project. [`envy install`](/reference/cli/install)
+installs every package the manifest requests, and each project decides when it
+runs. Many projects run it from the build tools' own names, so `./bin/cmake`
+installs everything before it configures. Others expect you to run it before you
+build, and some never run it. Follow the project's own build instructions.
+When unsure, run `./bin/envy install` (`bin\envy.bat install` on Windows). It
+does nothing when everything is already installed. See [Install before the build
+starts](/guides/integrations/build-systems#install-before-the-build-starts).
 
 To run a repo script with the project's tools on `PATH`, use
 [`envy run`](/reference/cli/run):

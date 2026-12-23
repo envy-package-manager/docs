@@ -8,7 +8,7 @@ slug: /agents
 
 > This page is intentionally not prose. It is a low-token, maximal-density summary for AI coding agents. Humans should read the rest of the manual.
 
-envy = per-project package manager. Lua manifest `envy.lua` at project root pins everything incl. envy itself. No install step, server, registry, lockfile. Committed bootstrap `<bin>/envy` + `envy.bat` downloads pinned envy on first run.
+envy = per-project package manager. Lua manifest `envy.lua` at project root pins everything incl. envy itself. envy itself needs no install. No server, registry, lockfile. Committed bootstrap `<bin>/envy` + `envy.bat` downloads pinned envy on first run.
 
 **Current release 0.9.2.** `(0.x.y+)` = minimum version, check the project's `@envy version`. Unmarked = 0.3.0+. Newest (0.9.2): `@envy deploy` REMOVED (every `install` stamps product scripts), install checks products exist, `bundle = true` sibling specs, `envy run` `--` only right after the program. 0.9.0: `install` stamps bin dir, `@envy platforms`, `COMMANDS` + `envy bin`, Windows `<name>.exe` shims, `{{name}}` in phase text, bare product names in phases, dep hashes in cache keys, `envy state`, strict header, `envy.path.trim`.
 
@@ -112,7 +112,7 @@ tar -xzf envy-darwin-arm64.tar.gz -C /tmp
 
 Commit `envy.lua`, WHOLE bin dir incl. Windows `*.exe` shims (`!bin/*.exe` past a `*.exe` ignore, install warns; `.gitattributes` `bin/** -text`), `.luarc.json` (machine-independent, `~`/`${env:...}` placeholders). `init` gitignores `.envy/`, `.envy-cache-*`.
 
-Existing project: NO setup step. `./bin/<tool>` or `./bin/envy run <cmd>` bootstraps envy + installs that tool's subgraph on demand. Windows `bin\envy.bat`, `bin\<tool>.exe` (0.9.0+). Shell hook activates the project (bin dir on PATH + packages' ENV), so bare `envy install` / `cmake` (the form the rest of the docs use). CI/scripts: explicit path, or `envy run [--activate]`.
+Existing project: running a tool needs NO setup step. `./bin/<tool>` or `./bin/envy run <cmd>` bootstraps envy + installs that tool's subgraph on demand. Build = project's choice (check README). Best practice: unconditional `envy install` before build starts (no-op ~ms, silent on tty). Usual form: alias build tools in COMMANDS, `ninja = { install = true }` (full install, then forwards to product w/ caller's args), `gn = { install = true, run = {"{{gn}}", "--ninja-executable={{ninja}}"} }`. Else first line of build script / own CI step. Without it, parallel builds (ninja/siso/`make -j`) install per tool on demand → install output interleaved in build log, `product --json` paths (never installs) may not exist yet. Windows `bin\envy.bat`, `bin\<tool>.exe` (0.9.0+). Shell hook activates the project (bin dir on PATH + packages' ENV), so bare `envy install` / `cmake` (the form the rest of the docs use). CI/scripts: explicit path, or `envy run [--activate]`.
 
 ## model
 
