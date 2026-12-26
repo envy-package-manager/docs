@@ -53,7 +53,9 @@ PRODUCTS = {
 | `value` | A path relative to the package directory, or a raw value for [user-managed](./user-managed.md) packages. Required unless the product is a [command](#commands). |
 | `command` | An argv instead of a path, or a function returning one. See [Commands](#commands). Requires envy 0.8.0, and 0.9.0 for a function. |
 | `script` | Write a product script for it into the bin directory. Defaults to `true`. |
-| `platforms` | Which OSs get its product script, for example `{ "windows" }` for the Windows one only. See [Platforms](./platforms.md#how-1-2-and-4-combine). |
+| `platforms` | Which platforms have the product, for example `{ "windows" }`. See [Platforms](./platforms.md#how-1-2-and-4-combine). |
+
+From envy 0.10.0 any other field is an error that lists these.
 
 Directory products and file products are both common. A build system usually
 wants the include directory, while a dependency edge wants the file.
@@ -64,7 +66,8 @@ A key is printable ASCII with no whitespace, no quotes, and none of
 `` $ % \ ! ` { } ``. A key with a product script also names a file in the bin
 directory of every OS the project serves, so from envy 0.9.0 it follows the
 file-name rules on [Product Scripts](../environment/product-scripts.md). For
-example, it cannot end in `.exe` or `.bat`, or be `envy` or `bash`. A
+example, it cannot start with `-`, end in `.exe` or `.bat`, or be `envy` or
+`bash`. A
 `script = false` key skips those rules. A key that breaks one fails when the
 spec loads:
 
@@ -305,13 +308,16 @@ other OSs and [user-managed](./user-managed.md) values are not checked.
 
 ## Resolution rules
 
-- Product names are global within a project. `cmake` means one thing.
-- Two packages providing the same product name is an error. There are no
-  priority rules and no tie-breaks. Options exist so that a spec can decline to
-  claim a generic name, as in the `provide_python3` example above.
-- A product's `platforms` only chooses which OSs get its product script.
-  `envy product` resolves it on any machine that installs the package. To offer
-  a product on some machines only, compute `PRODUCTS` from `envy.PLATFORM`.
+- Product names are global within a project. On any one platform, `cmake` means
+  one thing.
+- Two packages providing the same product name on one platform is an error. There
+  are no priority rules and no tie-breaks. Options exist so that a spec can
+  decline to claim a generic name, as in the `provide_python3` example above.
+- From envy 0.10.0, packages for different platforms can share a name. A package
+  whose entry says `platforms = { "darwin" }` and another whose entry says
+  `platforms = { "windows" }` can both provide `python`.
+- A product exists only on its [platforms](./platforms.md#how-1-2-and-4-combine).
+  Elsewhere `envy product`, its product script, and `{{name}}` all refuse it.
 - User-managed products are raw values rather than paths, because there is no
   cache directory to resolve against.
 

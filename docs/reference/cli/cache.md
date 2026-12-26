@@ -55,7 +55,8 @@ Cache: /Users/you/src/firmware/out/.envy  (@envy cache-local)
 ```
 
 The suffix is one of `(--cache-root/ENVY_CACHE_ROOT)`, `(recorded by 'envy
-cache')`, `(@envy cache-mode)`, `(@envy cache-local)`, or `(default)`.
+cache')`, `(ENVY_CACHE_MODE_OVERRIDE)`, `(@envy cache-mode)`,
+`(@envy cache-local)`, or `(default)`.
 
 `--user-wide-root` answers the other question, which only differs for a project
 on its own tree:
@@ -83,13 +84,14 @@ Cache: /Users/you/Library/Caches/envy  (recorded by 'envy cache')
 Previous: /Users/you/src/firmware/out/.envy (no longer used; remove it when convenient)
 ```
 
-The marker exists only when your choice differs from the project's own default,
-so asking for the default clears it rather than restating it. Neither flag moves
-an existing tree: relocating a multi-GB cache is slow and would race any other
-envy process holding a lock, so the old root is named and deleting it is your
-call. Both need a discoverable manifest, and they honor `--project` like every
-other manifest-aware command. From envy 0.9.0, both refuse on a host whose OS
-[`@envy platforms`](../manifest.md) leaves out.
+envy writes no marker when the project would use that tree anyway, so asking for
+the default clears an old one. To choose for every project at once, set
+[`ENVY_CACHE_MODE_OVERRIDE`](/concepts/cache#choosing-for-every-project).
+Neither flag moves an existing tree: relocating a multi-GB cache is slow and
+would race any other envy process holding a lock, so the old root is named and
+deleting it is your call. Both need a discoverable manifest, and they honor
+`--project` like every other manifest-aware command. From envy 0.9.0, both
+refuse on a host whose OS [`@envy platforms`](../manifest.md) leaves out.
 
 Both also deploy envy into the tree the project is *about* to use rather than
 the one still recorded, so `envy cache --shared` on a fresh clone costs no
@@ -100,14 +102,15 @@ tree it is abandoning.
 
 The root honors the full chain: `--cache-root` or `ENVY_CACHE_ROOT` (which must
 be absolute, with no `..` component), then a marker file, then
-`@envy cache-mode`, then `@envy cache-local` being present at all, then the
-platform default: `~/Library/Caches/envy` on macOS, `$XDG_CACHE_HOME/envy` or
-`~/.cache/envy` on Linux, `%LOCALAPPDATA%\envy` on Windows. An empty or
-relative `HOME`, `XDG_CACHE_HOME`, or `LOCALAPPDATA` counts as unset. Directive
-paths are relative literals anchored to the manifest's directory, never the
-working directory. envy reads them out of the manifest as text, so a broken
-manifest above your working directory cannot stop the report. Under
-`--cache-root` it does not read a manifest at all.
+`ENVY_CACHE_MODE_OVERRIDE` (envy 0.10.0+), then `@envy cache-mode`, then
+`@envy cache-local` being present at all, then the platform default:
+`~/Library/Caches/envy` on macOS, `$XDG_CACHE_HOME/envy` or `~/.cache/envy` on
+Linux, `%LOCALAPPDATA%\envy` on Windows. An empty or relative `HOME`,
+`XDG_CACHE_HOME`, or `LOCALAPPDATA` counts as unset. Directive paths are
+relative literals anchored to the manifest's directory, never the working
+directory. envy reads them out of the manifest as text, so a broken manifest
+above your working directory cannot stop the report. Under `--cache-root` it
+does not read a manifest at all.
 
 Measurement is a parallel walk using native directory enumeration. Sizes are
 apparent file sizes, and symlinked trees are excluded so nothing is

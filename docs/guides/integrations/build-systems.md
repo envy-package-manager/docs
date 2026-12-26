@@ -216,8 +216,8 @@ static_library("nanocobs") {
 
 Two things to decide once:
 
-- **Where the build file lives.** Vendoring wipes and recopies a destination
-  whenever it stops matching the package, so a hand-written `BUILD.gn` inside one
+- **Where the build file lives.** Vendoring replaces a destination whenever it
+  stops matching the package, so a hand-written `BUILD.gn` inside one
   would be deleted. Put it in a sibling directory, or have the spec install it as
   part of the package.
 - **Whether to commit the tree.** Commit it when a build has to work without

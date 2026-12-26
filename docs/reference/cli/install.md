@@ -88,6 +88,17 @@ A second `install` of the same manifest waits for the first, and says so:
 install: waiting for another envy installing /Users/you/proj/envy.lua
 ```
 
+When a package fails, `install` prints the error right away and keeps installing
+everything that does not depend on it. The last line sums up what failed, in
+which phase, and what was skipped:
+
+```text
+error: failed: local.zlib@r1 (BUILD); skipped: local.app@r1
+```
+
+A cache envy cannot write to works as long as it holds every package the run
+needs. See [Read-only caches](/concepts/cache#read-only-caches).
+
 A machine whose OS `@envy platforms` leaves out may not change the project.
 `install` refuses before doing anything:
 

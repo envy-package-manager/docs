@@ -27,14 +27,14 @@ PRODUCTS = { rg = "rg" }
 | --- | --- | --- |
 | `IDENTITY` | string | Required. `namespace.name@revision`. |
 | [`FETCH`](./fetch.md) | string \| table \| function | Get the bytes. Required unless the spec is [user-managed](./user-managed.md). |
-| [`STAGE`](./stage.md) | string \| table \| function | Arrange a working tree. Defaults to extracting every fetched archive. |
+| [`STAGE`](./stage.md) | string \| table \| function | Arrange a working tree. Defaults to extracting every fetched archive and copying everything else. |
 | [`BUILD`](./build.md) | string \| function | Transform the tree. Defaults to nothing. |
 | [`INSTALL`](./install.md) | string \| function | Produce the final package directory. Defaults to promoting the staged tree. |
 | [`SETUP`](./setup.md) | table of named `CHECK`/`INSTALL` pairs | Adjust the host machine. Runs only when a manifest entry selects a pair by name. |
 | [`OPTIONS`](./options.md) | table \| function | Declare and validate the options this spec accepts. |
 | [`PRODUCTS`](./products.md) | table \| function | Name what the package offers consumers. |
 | [`DEPENDENCIES`](../dependencies/declaring.md) | array | Other packages this one needs, and how early. |
-| [`PLATFORMS`](./platforms.md) | array of string | Which OSs get product scripts for its products. The manifest entry's `platforms` decides where it installs. |
+| [`PLATFORMS`](./platforms.md) | array of string | Which platforms have its products. The manifest entry's `platforms` decides where it installs. |
 | [`DISPLAY`](../../reference/spec-globals.md#display) | string \| function | What this package's progress rows say they are working on, which is how several instances of one spec tell themselves apart. Requires envy 0.4.2. |
 | [`ENV`](../environment/package-env.md) | table \| function | Variables this package sets in activated shells, in the tools its product scripts run, and in the builds of packages that depend on it. Requires envy 0.6.0. |
 | [`USER_MANAGED`](./user-managed.md) | boolean \| function | Orchestrate host state instead of owning files. |

@@ -13,14 +13,14 @@ Terse companion to [Anatomy of a Spec](/concepts/specs).
 | --- | --- | --- |
 | `IDENTITY` | `"namespace.name@revision"` | error, always required |
 | `FETCH` | string, table, array of tables, or function | error, unless `USER_MANAGED` |
-| `STAGE` | string, table, or function | every fetched archive is extracted |
+| `STAGE` | string, table, or function | every fetched archive is extracted, and everything else is copied |
 | `BUILD` | string or function | nothing runs |
-| `INSTALL` | string or function | the staged tree becomes the package. So does a string `INSTALL` that leaves the package directory empty |
+| `INSTALL` | string or function | the staged tree becomes the package. The same happens after a script that leaves the package directory empty. With nothing staged or built, omitting it is an error (envy 0.10.0+) |
 | `SETUP` | table of named pairs | no host-side work |
 | `OPTIONS` | schema table or function | options are accepted unvalidated |
 | `PRODUCTS` | table or function | the package exports nothing |
 | `DEPENDENCIES` | array of entry tables | none |
-| `PLATFORMS` | array of strings, `darwin`, `linux`, `windows`, optionally `-arm64` or `-x86_64`. Narrows which OSs get product scripts, not where the package installs | every platform |
+| `PLATFORMS` | array of strings, `darwin`, `linux`, `windows`, optionally `-arm64` or `-x86_64`. Narrows which platforms have its products, not where the package installs | every platform |
 | `DISPLAY` | string or function of the options | the package's rows say nothing beyond their identity. Requires envy 0.4.2 |
 | `ENV` | table or function | the package sets no variables. Requires envy 0.6.0 |
 | `USER_MANAGED` | boolean or function | `false`, meaning cache-managed |
@@ -66,8 +66,7 @@ Return values:
 | Verb | Returns |
 | --- | --- |
 | `FETCH` | nothing, or a URL string, optionally followed by a sha256 |
-| `STAGE` | nothing |
-| `BUILD`, `INSTALL` | nothing, or a script string to run |
+| `STAGE`, `BUILD`, `INSTALL` | nothing, or a script string to run |
 | `SETUP.<name>.CHECK` | `true` for satisfied, `false` for not, or a script string to run |
 | `SETUP.<name>.INSTALL` | nothing, or a script string to run |
 | `PRODUCTS` | the products table |
@@ -85,9 +84,9 @@ one before the shell starts, and `{{{{x}}}}` is the text `{{x}}`. Requires envy
 
 | Field | Meaning |
 | --- | --- |
-| `source` | URL, local path, or git URL. Required. |
-| `sha256` | Verifies the download, and lets the cache reuse it. |
-| `ref` | Required for a git source. A full commit sha, or a branch or tag name. |
+| `source` | URL, path relative to the spec, or git URL. Required. |
+| `sha256` | Verifies the download, and lets a retry reuse it. An error on a git source. |
+| `ref` | Required for a git source, an error on any other. A full commit sha, or a branch or tag name. |
 | `submodules` | Git sources only. `true`, a list of path selectors, or a function that decides per submodule (envy 0.5.1+). See [Submodules](/concepts/specs/fetch#submodules). Requires envy 0.5.0. |
 | `dest` | Rename the downloaded file. A plain filename, no separators. |
 | `post_data` | HTTP POST body. HTTP and HTTPS only. |
@@ -154,14 +153,17 @@ A string value is shorthand for `{ value = "...", script = true }`.
 | `value` | required, unless `command` | Path relative to the package directory, or an arbitrary string. |
 | `command` | none | An argv run in place of a path, or `function(pkg_dir, pkg_state_dir, options)` returning one. Each `{{name}}` is a product of this package or its dependency closure, filled in at each use. Excludes `value`. See [Commands](/concepts/specs/products#commands). Requires envy 0.8.0, and 0.9.0 for a function. |
 | `script` | `true` | Whether to write a product script into the project's bin directory. |
-| `platforms` | all | Which OSs get its product script. Intersected with the spec's `PLATFORMS` and the entry's `platforms`. Does not hide the product from `envy product`. |
+| `platforms` | all | Which platforms have the product. Intersected with the spec's `PLATFORMS` and the entry's `platforms`. Elsewhere `envy product <name>` and `{{name}}` refuse it (envy 0.10.0+). |
+
+From envy 0.10.0 any other field is an error.
 
 A key is printable ASCII without whitespace, quotes, or any of
 `` $ % \ ! ` { } ``. From envy 0.9.0, a key with a product script also has to
 work as a file name in every OS's bin directory. It has no `/ : < > | ? *`,
-names no Windows device such as `nul` or `com1.txt`, and does not end in `.`,
-`.exe`, or `.bat`. It is not `envy`, `envy.lua`, or `bash` in any case, and does
-not start with `.envy-tmp-`. A `script = false` key skips these rules.
+names no Windows device such as `nul` or `com1.txt`, does not start with `-`,
+and does not end in `.`, `.exe`, or `.bat`. It is not `envy`, `envy.lua`, or
+`bash` in any case, and does not start with `.envy-tmp-`. A `script = false` key
+skips these rules.
 
 ## `DEPENDENCIES` entry fields
 
@@ -172,7 +174,7 @@ not start with `.envy-tmp-`. A `script = false` key skips these rules.
 | `bundle` | Alias or inline bundle table, when the spec comes from a bundle. `true` names the bundle this spec was loaded from. `true` requires envy 0.9.2. |
 | `ref`, `sha256` | Pins for the spec source. |
 | `submodules` | Check out the spec repository's submodules, for a git `source`. Requires envy 0.5.0. |
-| `options` | Part of the dependency's identity. |
+| `options` | Part of the dependency's identity. On a reference, picks the package with those options. Not accepted on a product-only reference. |
 | `needed_by` | `check`, `import`, `fetch`, `stage`, `build`, or `install`. Defaults to `build`. |
 | `product` | Ask for one product rather than the whole package. |
 | `weak` | Fallback entry when the query matches nothing. |
@@ -185,11 +187,11 @@ with `if envy.PLATFORM == ... then` around the entry.
 
 A `source.dependencies` entry is narrower still. It takes `spec`, `source`,
 `options`, `product`, `ref`, `submodules` and `sha256`, and refuses `needed_by`,
-which a fetch prerequisite cannot vary. The table under `weak` is a complete strong
-declaration, so it carries its own `source` and refuses `setup`, `weak`, and
-`needed_by`, which it inherits from the entry above it. From envy 0.9.2 it may
-instead be `{ spec, bundle = true, options }`, a sibling from this spec's own
-bundle. See
+which a fetch prerequisite cannot vary. Its `source` is a string. The table
+under `weak` is a complete strong declaration, so it carries its own `source`
+and refuses `setup`, `weak`, and `needed_by`, which it inherits from the entry
+above it. From envy 0.9.2 it may instead be `{ spec, bundle = true, options }`,
+a sibling from this spec's own bundle. See
 [Bundles](/concepts/dependencies/bundles#specs-that-depend-on-each-other).
 
 ## `SETUP` pair fields
@@ -213,6 +215,8 @@ package key. See [The SETUP Verb](/concepts/specs/setup).
 | `range` | Comparison chain for numbers and semver, for example `">=1 <=64"`. |
 | `choices` | Array of allowed values. |
 | `validate` | Function returning `nil` or `true` for valid, `false`, or an error message string. |
+
+From envy 0.10.0 any other field is an error.
 
 The table form validates declaratively. The function form receives the options
 and may call `envy.options(schema)` to apply the same checks. Both reject options

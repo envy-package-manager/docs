@@ -31,26 +31,27 @@ and `x86_64`. In Lua:
 An empty or absent filter means everywhere. A filter list matches if any entry
 matches.
 
-From envy 0.9.0, the manifest checks the names in an entry's `platforms` and in
-a [project command's](../environment/commands.md). A misspelling fails the load
-instead of dropping the package on every machine:
+envy checks the names in every filter. A misspelling is an error instead of a
+package that installs nowhere:
 
 ```text
 error: /home/you/proj/envy.lua: PACKAGES[1]: platforms: unknown platform 'macos'; one is darwin, linux or windows, optionally with -x86_64 or -arm64
 ```
+
+Filters in a spec are checked from envy 0.10.0.
 
 ## The four places filters apply
 
 | # | Where | Decides |
 | --- | --- | --- |
 | 1 | Manifest entry `platforms = { ... }` | Whether this machine installs the package. |
-| 2 | Spec `PLATFORMS = { ... }` | Which OSs get product scripts for the package's products. |
+| 2 | Spec `PLATFORMS = { ... }` | Which platforms have the package's products. |
 | 3 | [SETUP](./setup.md) pair `PLATFORMS = { ... }` | Whether this machine runs the pair. |
-| 4 | [Product](./products.md) `platforms = { ... }` | Which OSs get one product's script. |
+| 4 | [Product](./products.md) `platforms = { ... }` | Which platforms have one product. |
 
-Only (1) and (3) look at the machine envy runs on. A spec's `PLATFORMS` does not
-stop the package from installing, and it does not stop a selected SETUP pair
-from running. To keep a package off a machine, filter the manifest entry.
+Only (1) decides whether a package installs. A spec's `PLATFORMS` does not stop
+that, and it does not stop a selected SETUP pair from running. To keep a package
+off a machine, filter the manifest entry.
 
 ```lua title="envy.lua: (1) the project only wants apt on Linux"
 PACKAGES = {
@@ -101,11 +102,18 @@ the narrower entry. Since envy 0.7.1.
 | `{ "darwin", "linux" }` | `{ "darwin-arm64", "linux-x86_64" }` | `darwin-arm64`, `linux-x86_64` |
 | `{ "linux" }` | `{ "darwin" }` | none, so no product scripts |
 
-Product scripts come in two kinds, so the result only chooses between POSIX and
-Windows. A spec limited to `linux` still gets its POSIX script on a Mac.
-`envy product` ignores (2) and (4), and resolves the product on any machine that
-installs the package. To offer a product on some machines only, compute
-`PRODUCTS` from `envy.PLATFORM`, as the jlink example does.
+Product scripts come in two kinds, so the scripts themselves only tell POSIX from
+Windows. A product limited to `linux` still gets its POSIX script on a Mac. From
+envy 0.10.0, running that script on the Mac is an error, and so is asking for
+the product by name:
+
+```shell-session
+$ envy product ql
+error: product: no package on this host provides 'ql'
+```
+
+A `{{ql}}` in another spec's script fails the same way. `envy product` with no
+name still lists the product, because the list covers every platform.
 
 Naming a package that its entry excludes is different. `envy install acme.apt@r0`
 on macOS is an error, because you asked for something specific that cannot

@@ -60,10 +60,12 @@ A script always starts somewhere useful, so relative paths work:
 
 | Verb | Working directory |
 | --- | --- |
-| [`STAGE`](./specs/stage.md) | the staging destination: `work/stage/`, or `pkg/` for a fully declarative spec |
+| [`STAGE`](./specs/stage.md) | `work/stage/` |
 | [`BUILD`](./specs/build.md) | `work/stage/` |
 | [`INSTALL`](./specs/install.md) | `work/stage/` |
 | [`SETUP`](./specs/setup.md) `CHECK` and `INSTALL` | the project root, because they act on host state |
+
+From `work/stage/`, the downloaded files are in `../../fetch`.
 
 ## `DEFAULT_SHELL`
 
@@ -104,7 +106,7 @@ DEFAULT_SHELL = { inline = { "/usr/bin/python3", "-c" } }
 
 ### A function
 
-Called lazily, the first time something needs a shell:
+Called once, when envy first needs to know the shell:
 
 ```lua title="envy.lua"
 DEFAULT_SHELL = function()
@@ -116,6 +118,30 @@ end
 A bare function cannot name a package, because it has no dependency to
 authorize against. To point at an interpreter envy installs, use the
 `{ DEPENDS, SHELL }` form in [the next section](#bootstrapping-a-custom-shell).
+
+### Changing it rebuilds packages
+
+From envy 0.10.0, `DEFAULT_SHELL` is part of the [cache key](./cache.md#content-addressing)
+of every package that can run a script. That is a package with a string or
+function `STAGE`, `BUILD`, or `INSTALL`, or a function `FETCH`. Change the shell
+and those packages build again. A package that only downloads and unpacks keeps
+its entry.
+
+- The platform's own default adds nothing to the key, whether you write it out
+  or leave `DEFAULT_SHELL` unset.
+- A shell written as a value counts as written. An interpreter file inside the
+  project counts by its content.
+- A function counts by what it returns, so envy calls it even when every package
+  is a cache hit.
+- A `{ DEPENDS, SHELL }` form counts by the function's source, the locals it
+  uses, and the packages in `DEPENDS`. A new interpreter version therefore
+  rebuilds everything it builds.
+
+envy cannot see what a function with `DEPENDS` reads while it runs, so it warns:
+
+```text
+warning: DEFAULT_SHELL reads $FOO in a function with DEPENDS, which no package's hash sees: a change rebuilds nothing. Read it outside the function instead.
+```
 
 ## How a custom shell is invoked
 
@@ -144,7 +170,7 @@ Package the interpreter, then name it with the `{ DEPENDS, SHELL }` form:
 
 ```lua title="envy.lua"
 -- @envy schema "1"
--- @envy version "0.9.2"
+-- @envy version "0.10.0"
 -- @envy bin "bin"
 -- @envy platforms "all"
 
@@ -201,9 +227,7 @@ for src in pathlib.Path("templates").glob("*.in"):
 - **`DEPENDS` requires `SHELL` to be a function.** A value form is read before
   any package exists, so it could never name one, and envy says
   `DEFAULT_SHELL DEPENDS requires SHELL to be a function`. A wrapper carrying
-  `DEPENDS` with no `SHELL` at all gets the same error from envy 0.3.1 on.
-  Earlier versions read the wrapper's own keys as a custom shell and dropped
-  `DEPENDS`, so a misspelled `SHELL` silently changed what every verb ran under.
+  `DEPENDS` with no `SHELL` at all gets the same error.
 - **Root manifest only.** `DEFAULT_SHELL` is read from the root manifest's
   globals, so a subproject that sets one is an error unless the root assigns
   the same value:
@@ -221,15 +245,13 @@ for src in pathlib.Path("templates").glob("*.in"):
   synthesizes a consumer for the manifest-wide shell, holding an edge to each
   `DEPENDS` entry. It shows up in traces as `envy.DEFAULT_SHELL@v1`. A bare
   function with no `DEPENDS` has no such edges, so `envy.product` there fails.
-- **The interpreter is installed first.** The first string verb that needs a
-  shell waits for the whole `DEPENDS` closure to complete, then the shell
-  resolves once, and only then does that verb run.
-- **Resolution happens once, lazily.** The function is called on the first
-  request for a shell, not while the manifest loads. Since envy 0.3.1 the
-  `DEPENDS` closure is installed just as lazily, so a command that runs no
-  string verb never installs the interpreter. `envy install --sync-only` is the
-  usual case: it resolves the graph, validates `DEPENDS`, and writes product
-  scripts without fetching a byte of Python.
+- **The interpreter is installed first.** The first package that has to build and
+  can run a script waits for the whole `DEPENDS` closure. The shell then
+  resolves once, for the whole run.
+- **The interpreter is installed only when needed.** When every package is a
+  cache hit, or none can run a script, envy never installs it.
+  `envy install --sync-only` resolves the graph, validates `DEPENDS`, and writes
+  product scripts without fetching a byte of Python.
 - **Strong references only.** A weak or product reference inside the `DEPENDS`
   closure is refused with `DEFAULT_SHELL dependency closure must use strong
   dependencies`, because that closure can be needed before the resolution pass
@@ -250,9 +272,7 @@ shell can exist:
 - Lua running in the manifest's own state: a manifest bundle's `source.fetch`, a
   `PACKAGE_DEPOTS` `FETCH`, and the `SHELL` function itself.
 
-`envy.run` in any of those gets the platform built-in. Before envy 0.3.1 the
-carve-out reached only the `DEPENDS` closure, and the other three could deadlock
-against the shell they were needed to produce.
+`envy.run` in any of those gets the platform built-in.
 :::
 
 ### Overriding one verb instead of the project
@@ -295,10 +315,14 @@ when requested.
 | `capture` | `false` | Return `stdout` and `stderr` as strings. |
 | `check` | `true` | A non-zero exit raises. Set `false` to inspect `exit_code` yourself. |
 | `quiet` | `false` | Do not log the command or its output. |
-| `interactive` | `false` | Give the child the terminal and stream its output, for `sudo` prompts and license agreements. |
+| `interactive` | `false` | Give the script envy's standard input and the terminal, for `sudo` prompts and license agreements. Its output goes to stderr as it is written. One interactive script runs at a time. |
 | `cwd` | the verb's directory | Run somewhere else. |
 | `env` | inherited | Extra environment variables, over the phase's environment. See [Package Environment](./environment/package-env.md#in-builds). |
 | `shell` | `DEFAULT_SHELL` | Override the interpreter for this call. |
+
+Without `interactive`, a script has no standard input, and one that a package's
+verbs run has no terminal either. A script that asks a question fails instead of
+hanging.
 
 `check = false` with `capture = true` is the standard way to write a
 [`SETUP`](./specs/setup.md) `CHECK`. There, a non-zero exit is an answer rather
@@ -358,7 +382,7 @@ terminal:
 | `ENVY_SHELL.BASH` | `bash -e`, or `$BASH -e` when that is set | no extension |
 | `ENVY_SHELL.SH` | `/bin/sh -e` | no extension |
 | `ENVY_SHELL.POWERSHELL` | `%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File` | `.ps1` |
-| `ENVY_SHELL.CMD` | `%SystemRoot%\System32\cmd.exe /D /V:ON /S /C` | `.cmd` |
+| `ENVY_SHELL.CMD` | `%SystemRoot%\System32\cmd.exe /D /V:OFF /S /C` | `.cmd` |
 
 From envy 0.9.0, envy runs both Windows interpreters by their System32 path, so
 a `powershell.exe` or `cmd.exe` in the working directory or on `PATH` never
@@ -368,6 +392,10 @@ Two consequences on Windows worth knowing up front. `-NoProfile` means your
 PowerShell profile does not run, so a function or alias you defined there is not
 available to a spec. `-NonInteractive` means a script that prompts fails instead
 of hanging, which is what `envy.run(..., { interactive = true })` is for.
+
+A cmd script is an ordinary batch file. Write loop variables as `%%i`. From envy
+0.10.0, `!name!` is delayed expansion only after your script runs
+`setlocal enabledelayedexpansion`.
 
 ### Fail-fast is arranged differently per platform
 
@@ -385,9 +413,11 @@ Windows has no `-e`, so envy adds it. With `check = true`, which is the default:
   that exits non-zero stops the script with that code. Statements inside a
   `class` body or a `data` section get no check. A script that does not parse
   runs none of its statements.
-- **cmd** gets `@echo off`, `setlocal enabledelayedexpansion`, and
-  ` || exit /b !errorlevel!` appended to every line that is not blank, a label, a
-  `rem` or `::` comment, an `@echo off`, or an `exit`.
+- **cmd** gets `@echo off` and a check after each line. The first line that fails
+  ends the script with its error level, inside a parenthesized block too. Some
+  lines get no check: one that only closes a block, one that continues with `^`,
+  one that leaves a quote open, and one that ends in `exit`. `tool || exit /b`
+  ends the script with 0, so write `tool || exit /b 1` or just `tool`.
 
 With `check = false` envy adds no checks, so a Windows script keeps going after
 a failing statement while the POSIX one still stops at it. If a multi-line script
@@ -399,10 +429,13 @@ relying on the interpreter.
 - A non-zero exit fails the verb, which fails the package, unless it came from
   `envy.run` with `check = false`.
 - A signal always fails, and the error names it.
-- The failure message carries the script text and captured output. A build that
-  dies on line 30 of a generated script shows you the script.
-- On failure envy removes `pkg/` and `work/` and keeps `fetch/`. The next run
-  starts the verb over. See
+- The failure message carries the script text and everything it wrote to stdout
+  and stderr. A build that dies on line 30 of a generated script shows you the
+  script. Long output is cut to its first 50 and last 200 lines.
+- A failing script takes the processes it left in the background with it. Ctrl-C
+  ends every script envy started.
+- On failure envy removes `pkg/` and `work/`. The next run starts the package
+  over and reuses downloads with a matching `sha256`. See
   [the lifecycle](./specs/lifecycle.md#when-something-fails).
 
 ## See also

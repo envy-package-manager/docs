@@ -82,8 +82,8 @@ SETUP = {
 Those strings run under PowerShell, the Windows default. `winget list` exits
 non-zero when the package is absent, which is exactly the contract `CHECK` wants.
 A pair that needs administrator rights should set `interactive = true` through the
-function form, since an elevation prompt in a non-interactive PowerShell fails
-instead of asking:
+function form, since an elevation prompt without a terminal fails instead of
+asking:
 
 ```lua
 INSTALL = function(pkg_dir, opts)

@@ -257,8 +257,8 @@ Nothing from a failed import reaches the cache:
 
 ```shell-session
 $ envy install
-warning: depot: failed to fetch manifest https://depot.invalid/packages.txt: curl_easy_perform failed: Couldn't resolve host name
-[local.demo@r1] installed (0.1s)
+warning: depot: failed to fetch manifest https://depot.invalid/packages.txt: Couldn't resolve host name after 0 bytes (length unknown) from https://depot.invalid/packages.txt
+[local.demo@r1] installed (5.1s)
 ```
 
 A depot can never break a build, only fail to accelerate it.
@@ -292,7 +292,11 @@ ls` prints keys and the index holds full URLs.
 
 Add `--strict` if you want a non-reproducible rebuild to fail the pipeline rather
 than warn. The same artifact path with different bytes usually means a spec is
-capturing a timestamp or a path.
+capturing a timestamp or a path. Compiled Python files hold a timestamp too, so
+set `SOURCE_DATE_EPOCH` in a spec that compiles them.
+
+Upgrading to envy 0.10.0 changes the sha256 of archives you export again. Run the
+first merge after the upgrade without `--strict`.
 
 ## Access control
 

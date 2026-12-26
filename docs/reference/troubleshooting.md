@@ -128,10 +128,11 @@ envy hash /tmp/artifact
 If the hash upstream changed and you cannot explain why, do not just update the
 spec. A URL whose contents changed is the shape of a supply-chain problem.
 
-**It re-downloads every run**
+**A failed package downloads everything again**
 
-The `FETCH` entry has no `sha256`. Without one, envy cannot prove the file in the
-cache is the file you asked for, so it fetches again. Add the hash.
+The `FETCH` entry has no `sha256`. Without one, envy cannot prove the file from
+the last attempt is the file you asked for, so it fetches again. Add the hash. A
+`FETCH` function that commits its own files always runs again from the start.
 
 **A flaky network fails the run**
 
@@ -175,6 +176,24 @@ the sha:
 envy git-resolve https://github.com/acme/specs refs/heads/main
 ```
 
+**A git source over SSH fails**
+
+From envy 0.10.0, envy runs your machine's `ssh` and prints what it said. Try the
+same connection by hand:
+
+```bash
+ssh -T git@github.com
+```
+
+- **`Permission denied (publickey)`.** envy never asks for a passphrase. Load the
+  key into an agent with `ssh-add`, or name it in `~/.ssh/config`.
+- **`Host key verification failed`.** envy never asks about an unknown host.
+  Connect once by hand and accept the key. In CI, add the host to `known_hosts`.
+- **`ssh` was not found.** Install an OpenSSH client. Small Linux images often
+  have none.
+
+See [Git over SSH](/concepts/specs/fetch#git-over-ssh).
+
 **A submodule directory is empty**
 
 A git source checks out no submodules unless asked. Add `submodules = true`, or
@@ -193,10 +212,11 @@ remember an excluded submodule hides everything nested in it.
 | --- | --- | --- |
 | `Product 'x' provided by multiple specs: a@r1, b@r1` | Two packages export the same product name. | Remove one, or rename the product in a spec you own. |
 | `Reference 'x' in spec 'y' is ambiguous: a@r1, b@r1` | A weak query matches more than one resolved package. | Narrow the query, or declare the exact identity. |
-| `Product 'x' has no provider` | Nothing in the graph exports it. | Declare the dependency, or fix the product name. |
+| `Product 'x' in spec 'y' was not found` | Nothing in the graph provides it. | Add a package that does, or fix the product name. |
+| `'a@r1' does not provide product 'x' on this platform` | The product's, or its spec's, platform list leaves this machine out. | Widen the list, or make the dependency conditional on `envy.PLATFORM`. |
 | `envy.product: pkg 'x' does not declare product dependency on 'y'` | Nothing in the package's dependency closure provides `y`. | Add `{ product = "y" }` to `DEPENDENCIES` with the right `needed_by`. |
 | `'a@r1' provides product 'y', but nothing pkg 'x' depends on reaches it` | A `{{y}}` placeholder or `envy.product` names a product outside the package's closure. | Declare the dependency the message names. |
-| `PACKAGES[1]: platforms: unknown platform 'macos'` | From envy 0.9.0, platform names are checked. | Use `darwin`, `linux`, or `windows`, optionally with `-x86_64` or `-arm64`. |
+| `unknown platform 'macos'; one is darwin, linux or windows` | envy checks the platform names in a manifest, and from envy 0.10.0 in a spec. | Use `darwin`, `linux`, or `windows`, optionally with `-x86_64` or `-arm64`. |
 | `Unknown setup pair 'x' selected for y@r1` | A manifest entry selects a `SETUP` pair the spec does not define. | Check the spelling against the spec's `SETUP` table. |
 | `Bundle alias 'x' not found in BUNDLES table for spec '...'` | The alias is missing, or declared in a different manifest. | Declare it in the manifest that owns the entry. |
 | `... cycle detected: a@r1 -> b@r1 -> a@r1` | A dependency loop, named end to end. Fetch dependencies can form one too. | Break the loop, usually by lowering a `needed_by`. |
@@ -234,6 +254,31 @@ declare a helper table `local`:
 local HASHES = { ... }
 ```
 
+**`no payload: STAGE and BUILD left nothing, and there is no INSTALL`**
+
+From envy 0.10.0, a package with nothing in it is an error. Usually `FETCH`
+returned nothing or committed nothing. If the package is meant to be empty, say
+so with `INSTALL = function() end`.
+
+**A string `STAGE` cannot find the download**
+
+The script runs in `work/stage/`, and the downloads are in `../../fetch`. Write
+`unzip ../../fetch/tool.zip`, or use a function, which gets `fetch_dir` as an
+argument.
+
+**A script fails at a prompt**
+
+Scripts have no standard input unless they ask for it, so `read` or a license
+prompt fails. Run the script with `envy.run(script, { interactive = true })`. For
+a tool with a flag that skips the question, such as `apt-get install -y`, use the
+flag.
+
+**`... is still not satisfied after INSTALL; every install will run it again`**
+
+A [SETUP](/concepts/specs/setup) pair's `INSTALL` succeeded, but its `CHECK` still
+says no. The two disagree about what "done" means, or the change needs a new
+login to show. Fix the `CHECK`.
+
 **A phase cannot see a dependency**
 
 `envy.product`, `envy.package`, and `{{name}}` placeholders respect
@@ -269,6 +314,13 @@ cache. A saved full-canonical-key query needs the new spelling too.
 Expected, once. A package's cache key folds in the keys of everything it
 depends on, so every package names a new entry. The old entries stay on disk
 until you delete them. See [Content addressing](/concepts/cache#content-addressing).
+
+**Packages rebuilt after upgrading to envy 0.10.0**
+
+Expected, once, when the manifest sets
+[`DEFAULT_SHELL`](/concepts/shells#changing-it-rebuilds-packages) to something
+other than the platform's own shell. The shell is now part of the cache key of
+every package that can run a script. Other projects keep their entries.
 
 **Packages with a `DISPLAY` reinstalled after upgrading to envy 0.6.0**
 
@@ -396,6 +448,16 @@ manifest without installing anything. Product scripts name a product, not a
 path, so a stale one is rare. A missing one usually means the product is
 `script = false`, or its `platforms` leave out the OS you are on.
 
+**`... is a link, which envy can't run`**
+
+```text
+ERROR: /home/you/bin/lint is a link, which envy can't run: run /home/you/proj/bin/lint, or activate its project
+```
+
+A product script finds its project from its own location, so a symlink to it from
+elsewhere does not work. Run the script the message names, or link the whole bin
+directory.
+
 **`replaced ..., which envy did not write`**
 
 ```text
@@ -447,6 +509,18 @@ a run that found everything cached and copied nothing has nothing to report. Use
 `--verbose` to see the decision behind each package anyway, and see [a run with
 no work is silent](./observability.md#a-run-with-no-work-is-silent).
 
+**The real error scrolled away**
+
+envy prints each error when it happens, while other packages keep going. The last
+line names every package that failed and the phase it failed in:
+
+```text
+error: failed: local.zlib@r1 (BUILD); skipped: local.app@r1
+```
+
+Search upward for the package's name, or run `envy install <package>` to see that
+error alone. The skipped packages have nothing wrong with them.
+
 **`install: waiting for another envy installing ...`**
 
 ```text
@@ -488,6 +562,12 @@ envy cache            # what is using space
 Deleting a whole cache entry directory is safe. envy re-creates what it needs on
 the next `install`, and nothing outside the cache points into it except through
 `envy product`.
+
+**`is not in the cache, and the cache is read-only`**
+
+envy can use a cache it cannot write to, but only for packages the cache already
+holds. The message names the missing one. Install it from an account that can
+write there, or set `ENVY_CACHE_ROOT` to a directory you own.
 
 **Moving the cache**
 
@@ -729,7 +809,7 @@ vendor destination at a directory you maintain is not a way to share it.
 **`vendor: 'x' resolves to <path>, outside the project`**
 
 A component of the path is a symlink pointing out of the project. Vendoring
-wipes a destination before copying into it, so envy resolves the real path first
+replaces a destination whole, so envy resolves the real path first
 and refuses one that leaves the project.
 
 ## Depots
@@ -749,7 +829,7 @@ Options, a spec revision, or a dependency changed since the export. See
 **A depot warning, then a normal build**
 
 ```text
-warning: depot: failed to fetch manifest https://depot.invalid/packages.txt: curl_easy_perform failed: Couldn't resolve host name
+warning: depot: failed to fetch manifest https://depot.invalid/packages.txt: Couldn't resolve host name after 0 bytes (length unknown) from https://depot.invalid/packages.txt
 ```
 
 Expected behavior. A depot is an accelerator, so an unreachable one warns and

@@ -15,7 +15,7 @@ Download the latest envy release to a scratch location, extract it, and run
 
 ```shell-session
 $ /tmp/envy init . ./bin --platform all --pin-sums
-Fetching SHA256SUMS for https://github.com/envy-package-manager/envy/releases/download/v0.9.2/SHA256SUMS
+Fetching SHA256SUMS for https://github.com/envy-package-manager/envy/releases/download/v0.10.0/SHA256SUMS
 Created bin/envy
 Created bin/envy.bat
 Created ./.luarc.json
@@ -68,10 +68,10 @@ The manifest starts nearly empty:
 ```lua title="envy.lua"
 -- envy.lua - Project manifest
 -- @envy schema "1"
--- @envy version "0.9.2"
+-- @envy version "0.10.0"
 -- @envy bin "bin"
 -- @envy platforms "all"
--- @envy sha256sums "d5efd026fc7262b60d4d25f8a68d3ec8296e62f436118be881a175294ad22f25"
+-- @envy sha256sums "65390fae69978ff9ede62a041d03f558dc8bcaece41016768af6ecb59bc69d4a"
 -- @envy root "true"
 
 PACKAGES = {

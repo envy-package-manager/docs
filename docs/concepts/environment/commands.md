@@ -155,7 +155,8 @@ returns. A command with no `run` installs its own product. `install` adds more:
 A query list covers what a command runs without naming it, such as a compiler
 the build finds on `PATH`. Queries match the way `envy install`'s do. A query whose
 package's `platforms` leave out the host drops out quietly, so one list serves
-every OS. A query that matches nothing is an error on every host:
+every OS. A query that matches several packages is an error that lists them. A
+query that matches nothing is an error on every host:
 
 ```text
 error: /Users/you/work/app/envy.lua: COMMANDS["cmake"].install: query 'envy.ninjaa' not found in manifest

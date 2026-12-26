@@ -12,9 +12,9 @@ and the default already does it, so most specs never write this verb.
 
 | Shape | Meaning |
 | --- | --- |
-| omitted | Extract every archive in `fetch/`. |
+| omitted | Extract every archive in `fetch/` and copy everything else. |
 | table | Extraction options: `{ strip = N, only = { ... } }`. |
-| string | A shell script, run in the staging destination. |
+| string | A shell script, run in `work/stage/`. |
 | function `STAGE(fetch_dir, stage_dir, tmp_dir, opts)` | Full control: conditional extraction, per-platform handling, `envy.extract` and `envy.extract_all`. |
 
 ### omitted
@@ -23,6 +23,9 @@ and the default already does it, so most specs never write this verb.
 FETCH = "https://vendor.example/tool-1.2.tar.gz"
 -- no STAGE: the archive is extracted, and that is the package
 ```
+
+Fetched files unpack in name order. When two archives hold the same path, the
+later one wins. A fetched directory is copied whole.
 
 If `fetch/` holds no files, staging does nothing. That happens with an
 imperative `FETCH` that committed nothing, and with a git clone, which lands in
@@ -71,6 +74,8 @@ Glob rules:
   literals.
 - Matching is case-sensitive on every platform, including Windows.
 - Paths are archive-relative. No leading `/`, no `..`.
+- A git source is checked out whole, so `only` beside one is an error. So is
+  `strip` when the spec fetches no archive. Prune the checkout in a function.
 
 These are the same rules a spec's [`VENDOR`](../vendoring.md#what-gets-copied)
 list follows, because both go through the same matcher.
@@ -82,12 +87,13 @@ code.
 ### string
 
 ```lua
-STAGE = "unzip -q payload.zip && rm payload.zip"
+STAGE = "unzip -q ../../fetch/payload.zip"
 ```
 
-The script runs in the staging destination. It replaces the default extraction
-rather than following it, so if you write `STAGE`, unpacking is your job. A
-product goes in as `{{name}}`, as in `{{7z}} x payload.7z`. See
+The script runs in `work/stage/`, and the fetched files are in `../../fetch`. It
+replaces the default extraction rather than following it, so if you write
+`STAGE`, unpacking is your job. A product goes in as `{{name}}`, as in
+`{{7z}} x ../../fetch/payload.7z`. See
 [Naming products in scripts](./products.md#naming-products-in-scripts).
 
 ### function
@@ -126,16 +132,9 @@ end
 
 ## Where staging writes
 
-The destination depends on whether anything downstream needs to inspect the
-tree:
-
-| Spec | Extraction goes to |
-| --- | --- |
-| No `BUILD`, no `INSTALL`, and `STAGE` is absent, a table, or a string | `pkg/`, the final package, with no copy |
-| `STAGE` is a function, or the spec has any `BUILD` or `INSTALL` | `work/stage/`, where `BUILD` and `INSTALL` run |
-
-A download-and-unpack spec therefore never pays for a second copy of the tree. A
-spec that assembles its package by hand gets a scratch area to work in. See
+Every form of `STAGE` writes to `work/stage/`, and `BUILD` and `INSTALL` run
+there too. When a spec has no `INSTALL`, envy renames the staged tree to `pkg/`,
+so a download-and-unpack spec never pays for a second copy. See
 [The Package Lifecycle](./lifecycle.md#where-extraction-lands).
 
 ## Archive formats

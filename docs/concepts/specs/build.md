@@ -9,7 +9,7 @@ Transform the staged tree: compile, configure, generate. Prebuilt-binary specs
 skip it, which is most specs.
 
 Scripts run with the working directory set to the staging tree, `work/stage/`,
-where the unpacked sources are.
+where the unpacked sources are. The files as downloaded are in `../../fetch`.
 
 ## The three shapes
 
@@ -112,10 +112,6 @@ if envy.PLATFORM == "darwin" then
 end
 ```
 
-Any `BUILD`, string or function, also changes where staging writes. Extraction
-goes to `work/stage/` rather than straight into `pkg/`, because the build runs
-there. See [The Package Lifecycle](./lifecycle.md#where-extraction-lands).
-
 ### On Windows
 
 A string `BUILD` runs under PowerShell, not bash, so a script written for one
@@ -152,7 +148,23 @@ of option 2. `check`, on by default, works differently per platform: bash gets
 
 A non-zero exit fails the verb, which fails the package. envy leaves the entry
 unmarked and removes its `pkg/` and `work/` trees, so the next run starts the
-build over. `fetch/` survives, so nothing downloads twice.
+build over. Downloads pinned with `sha256` are reused. Anything else downloads
+again.
+
+envy prints the script and everything it wrote:
+
+```text
+error: Build shell script failed for local.tool@r0 (exit code 2)
+Command: make -j
+--- stdout ---
+cc -c main.c
+--- stderr ---
+main.c:3:10: fatal error: 'zlib.h' file not found
+error: failed: local.tool@r0 (BUILD)
+```
+
+A script that fails takes the processes it left in the background with it. So
+does pressing Ctrl-C.
 
 ## See also
 

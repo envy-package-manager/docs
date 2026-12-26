@@ -31,15 +31,17 @@ STAGE = { strip = 1 }
 -- no INSTALL
 ```
 
-Two things can happen, and neither costs a copy of the tree. If extraction
-already went straight into `pkg/`, which is the usual case for a spec with no
-`BUILD` and no `STAGE` function, envy marks the entry complete. Otherwise it
-renames the staged tree into place.
+envy renames the staged tree to `pkg/`, so nothing is copied. When a `BUILD` has
+already written files to `install_dir`, envy keeps those instead. Files that
+anything else left in `pkg/` give way to the staged tree.
 
-From envy 0.9.0, envy keeps a populated `pkg/` only when this run could have
-written it: extraction straight into `pkg/`, or a `BUILD`, which is handed
-`install_dir`. Anything else there gives way to the staged tree, so stray files
-never become the package.
+A package with nothing in it is an error from envy 0.10.0:
+
+```text
+error: local.tool@r0: no payload: STAGE and BUILD left nothing, and there is no INSTALL (`INSTALL = function() end` declares an empty one)
+```
+
+Write the empty function when an empty package is what you want.
 
 ### string
 
@@ -52,9 +54,9 @@ The autotools pair. The script's working directory is `work/stage/`, so
 `make install` finds the tree `BUILD` configured, and the `--prefix` from `BUILD`
 sends the output into `pkg/`.
 
-A string `INSTALL` that leaves `pkg/` empty works like an omitted one: envy
-renames the staged tree into place. So a script that only touches the staged
-files is enough:
+A script that leaves `pkg/` empty works like an omitted `INSTALL`: envy renames
+the staged tree into place. So a script that only touches the staged files
+is enough:
 
 ```lua
 INSTALL = "chmod +x tool"

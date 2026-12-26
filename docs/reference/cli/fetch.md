@@ -22,8 +22,8 @@ envy fetch <source> <destination> [--ref=<ref>] [--submodules]
 | Argument or flag | Meaning |
 | --- | --- |
 | `source` | The URI to fetch. Required. |
-| `destination` | File path to write, or a directory path for a git clone. Required. `fetch` never guesses a filename. |
-| `--ref <ref>` | Full commit sha, branch, or tag. Required for git sources and meaningless for others. A short sha is an error from envy 0.5.0. |
+| `destination` | File path to write, or a directory path for a git clone. Required. `fetch` never guesses a filename. A file appears there only once the download is complete. For a git source the directory has to be new or empty (envy 0.10.0+). |
+| `--ref <ref>` | Full commit sha, branch, or tag. Required for git sources, and an error on any other. A short sha is an error from envy 0.5.0. |
 | `--submodules` | Check out every git submodule, recursively. Requires envy 0.5.0. |
 | `--submodule-filter <selector>` | Check out the submodules this path selector picks. A leading `!` excludes. Repeat for several. Implies `--submodules`. Requires envy 0.5.0. |
 | `--manifest-root <path>` | Root that relative local-file sources resolve against. Defaults to the current directory. |
@@ -35,7 +35,7 @@ Supported transports, matching `FETCH`:
 | `https://`, `http://` | TLS verified against the system trust store. |
 | `ftp://`, `ftps://` | |
 | `s3://bucket/key` | Uses your ambient AWS credentials and region config. |
-| `git://`, `git+ssh://`, `https://host/repo.git` | Check out `--ref`, shallow where the server allows. SSH keys come from your agent. |
+| `git://`, `ssh://`, `git@host:path`, `https://host/repo.git` | Check out `--ref`, shallow where the server allows. SSH runs your machine's `ssh`. See [Git over SSH](/concepts/specs/fetch#git-over-ssh). |
 | local paths | Absolute, or relative to `--manifest-root`. |
 
 ## Examples
@@ -88,11 +88,11 @@ way to tell a credentials problem from a spec problem.
 ### To test a local source the way a spec sees it
 
 ```bash
-envy fetch vendor/blob.bin /tmp/blob.bin --manifest-root ~/work/firmware
+envy fetch vendor/blob.bin /tmp/blob.bin --manifest-root ~/work/firmware/envy
 ```
 
-Relative sources in a spec resolve against the manifest root rather than your
-working directory. `--manifest-root` reproduces that, so a path that works here
+A relative source in a spec starts at the spec file's directory, not your working
+directory. Pass that directory as `--manifest-root`, and a path that works here
 works in the spec.
 
 ### To debug a download that hangs or returns 403
@@ -105,8 +105,8 @@ envy --verbose --trace fetch https://vendor.example/tool.tgz /tmp/tool.tgz
 
 Local sources take either separator, so `envy fetch C:\vendor\tool.zip` and a
 `file:///C:/vendor/tool.zip` URL both work, and so does a UNC path such as
-`\\fileserver\share\tool.zip`. Transports are compiled in, so nothing here needs
-`curl`, `git`, or `tar` on the machine.
+`\\fileserver\share\tool.zip`. Nothing here needs `curl`, `git`, or `tar` on the
+machine. Only git over SSH needs `ssh`, which Windows includes.
 
 ## See also
 

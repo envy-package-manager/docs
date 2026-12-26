@@ -92,9 +92,8 @@ example a `sudo` password prompt or a license agreement. Output streams through
 instead of being captured.
 
 envy gives the child the terminal for as long as it runs, and prints nothing
-else meanwhile. Before envy 0.4.3 queued log lines were still flushed during
-that time, so under `--verbose` another package's debug output could print over
-the prompt the child was waiting on.
+else meanwhile. Without `interactive`, a script has no standard input, so one
+that waits for an answer fails instead of hanging.
 
 ## How a pair executes
 
@@ -104,10 +103,15 @@ the prompt the child was waiting on.
    concurrent `envy install` runs cannot both install the same udev rule.
 4. `CHECK` again, because the other process may have just done the work.
 5. `INSTALL`.
+6. `CHECK` once more, from envy 0.10.0. If it still says no, envy warns:
+
+   ```text
+   warning: [acme.jlink@r1] SETUP.udev_rules.CHECK is still not satisfied after INSTALL; every install will run it again
+   ```
 
 A pair is therefore idempotent, and `CHECK` is the only re-run gate. Nothing
-about a pair is cached: its lock entry is ephemeral and always purged, so every
-`install` re-asks the question. Keep `CHECK` a fast query rather than a full audit.
+about a pair is cached, so every `install` re-asks the question. Keep `CHECK` a
+fast query rather than a full audit.
 
 While `INSTALL` runs, its row shows the package's `[identity]` and the spec's
 [`DISPLAY`](../../reference/spec-globals.md#display). On success the row goes
@@ -115,11 +119,12 @@ away and the package row says `setup complete`. On failure the row keeps its
 last output, and the error names the pair:
 
 ```text
-error: SETUP.udev_rules.INSTALL shell script failed for acme.jlink@r1 (exit code 1)
+error: SETUP.brew.INSTALL shell script failed for acme.brew@r0 (exit code 4)
+Command: brew update
+--- stderr ---
+Error: Another active Homebrew update process is already in progress.
+error: failed: acme.brew@r0 (SETUP.brew)
 ```
-
-Before envy 0.4.10 the label also held the options and pair name, as in
-`[acme.jlink@r1{["version"]="9.30"}#setup:udev_rules]`.
 
 ## Selection lives in the manifest
 

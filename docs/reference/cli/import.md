@@ -13,7 +13,7 @@ air-gapped networks, and checking that an artifact you published is usable.
 ## Usage
 
 ```
-envy import <archive.tar.zst>
+envy import <archive.tar.zst> [--checksums=<file>]
 envy import <index.txt> [--manifest=<path>]
 envy import --dir <dir> [--checksums=<file>] [--manifest=<path>]
 ```
@@ -24,7 +24,7 @@ envy import --dir <dir> [--checksums=<file>] [--manifest=<path>]
 | --- | --- |
 | `archive` | A single `.tar.zst` package archive, or a `.txt` depot index. Mutually exclusive with `--dir`, and one of the two is required. |
 | `--dir <dir>` | Treat a directory of `.tar.zst` archives as a depot. |
-| `--checksums <file>` | Attach expected hashes to the directory's archives, by filename, from an index file. |
+| `--checksums <file>` | Check every archive against an index file, by filename, before importing anything. Not for a `.txt` index, which has its own hashes. |
 | `--manifest <path>` | Use this manifest instead of [discovery](/concepts/projects#manifest-discovery). |
 
 ## Three modes
@@ -48,12 +48,18 @@ therefore perform a full `install`. Packages whose artifacts match are satisfied
 locally, and the rest build from source.
 
 Hash verification follows the index. A `.txt` index always carries a sha256 per
-entry, so those imports are always verified. `--dir` alone carries none, and
-`--dir --checksums` restores them. A mismatch is a warning rather than a failure.
-envy declines the artifact and builds that package normally, so a corrupt
-archive costs time rather than correctness. A truncated or unreadable archive
-gets the same treatment. A single-archive import is unverified, because its
-filename is the only claim made about it.
+entry, so those imports are always verified. A mismatch there is a warning rather
+than a failure. envy declines the artifact and builds that package normally, so a
+corrupt archive costs time rather than correctness. A truncated or unreadable
+archive gets the same treatment.
+
+`--dir` and a single archive carry no hashes, so pass `--checksums` to verify
+them. From envy 0.10.0, a mismatch is then an error, and so is an archive the
+file does not list. envy names every bad archive and imports none:
+
+```text
+error: import: --checksums lists no SHA256 for acme.tool@r1-darwin-arm64-blake3-507b8c8dec71f65a.tar.zst
+```
 
 The index and directory modes load the manifest, so they refuse on a host
 whose OS [`@envy platforms`](../manifest.md) leaves out. They first write any
@@ -89,8 +95,8 @@ envy import --dir ./exports --checksums exports/packages.txt
 ```
 
 `--checksums` supplies the expected sha256 per filename, so an archive corrupted
-in transit is rejected and rebuilt from source with a warning instead of landing
-in the cache. Use it for anything that travelled by USB stick.
+in transit stops the import instead of landing in the cache. Use it for anything
+that travelled by USB stick.
 
 ### To install from a published index without configuring a depot
 

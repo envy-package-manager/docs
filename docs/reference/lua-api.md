@@ -89,12 +89,14 @@ envy.debug(msg)   -- only with --verbose
 envy.info(msg)    -- default level
 envy.warn(msg)
 envy.error(msg)
-envy.stdout(msg)  -- bypasses the log, writes to stdout
+envy.stdout(msg)  -- writes to stdout, in order with the log
 print(...)        -- routed to the log at info level
 ```
 
 All of it goes to stderr except `envy.stdout`. Do not write progress chatter to
-stdout, because [callers parse it](./observability.md#stdout-is-a-contract).
+stdout, because [callers parse it](./observability.md#stdout-is-a-contract). Under
+`bin`, `activate`, `package`, `product`, and `export`, where stdout is the
+command's answer, `envy.stdout` and `io.write` go to stderr too.
 
 To label the package's own progress rows rather than log a line, set
 [`DISPLAY`](./spec-globals.md#display) instead.
@@ -109,6 +111,9 @@ Appends every source array to `target` in place and returns it.
 local args = { "--prefix", install_dir }
 envy.extend(args, extra_flags, { "--verbose" })
 ```
+
+Each source has to be a list with no holes. A `nil` inside one is an error that
+names the argument and the index.
 
 ## Paths
 
@@ -180,6 +185,16 @@ In a phase function, relative paths resolve against the phase's working
 directory, the one `envy.run` starts in: `tmp_dir` in `FETCH`, `stage_dir` in
 `STAGE`, `BUILD`, and `INSTALL`. Prefer the absolute directories the phase hands
 you.
+
+- `envy.copy` merges a directory into one that already exists. Symlinks inside
+  it stay symlinks. A symlink you name as `src` is followed.
+- `envy.move` puts a file inside `dst` when `dst` is an existing directory.
+- An empty or `nil` path is an error from envy 0.10.0. Write `"."` for the
+  working directory.
+
+```text
+envy.remove: empty path (a nil argument also reads as one)
+```
 
 From envy 0.8.0, `envy.write` writes a file in one call. It creates missing
 parent directories, writes the bytes as given with no newline translation, and
@@ -282,7 +297,7 @@ end
 | `quiet` | `false` | Suppress the child's output. |
 | `capture` | `false` | Put stdout and stderr in the result. |
 | `check` | `true` | Throw on a non-zero exit. |
-| `interactive` | `false` | Connect the terminal, for `sudo` and license prompts. |
+| `interactive` | `false` | Connect standard input and the terminal, for `sudo` and license prompts. Without it, a script that reads input fails. |
 
 ```lua
 local r = envy.run("git describe --tags", { capture = true, check = false })
@@ -292,7 +307,14 @@ end
 ```
 
 `check = false` is how you inspect an exit code. With the default, a non-zero exit
-aborts the phase.
+aborts the phase, and the error shows the command and its output:
+
+```text
+envy.run: command failed (exit code 6)
+Command: ./configure --with-foo
+--- stderr ---
+configure: error: foo not found
+```
 
 From envy 0.6.0 the inherited environment is the one from before any shell
 [activation](/concepts/environment/package-env#activation-never-reaches-a-build),
@@ -308,6 +330,8 @@ place of `io.popen`:
 os.execute is unavailable; use envy.run
 io.popen is unavailable; use envy.run (capture = true)
 ```
+
+`os.setlocale` is not available either.
 
 Scripts are not portable by themselves. The interpreter is bash on macOS and
 Linux and PowerShell on Windows, so branch on `envy.PLATFORM`, pass
@@ -397,7 +421,9 @@ end
 ```
 
 `dest` inside a source table renames the downloaded file, and it has to be a
-plain filename with no separators.
+plain filename with no separators. When two downloads would get one name, envy
+saves the second as `name-2.ext`, so use the returned names. A relative local
+path starts at the phase's working directory.
 
 `submodules` also takes a function here and in a `FETCH` table (envy 0.5.1+). It
 is asked about each submodule found and returns a boolean. See
@@ -407,7 +433,7 @@ is asked about each submodule found and returns a boolean. See
 
 Moves files from `tmp_dir` into the durable fetch directory, verifying hashes on
 the way. Argument forms: a filename, a `{ filename, sha256 }` table, or an array
-of either.
+of either. A filename may be a path below `tmp_dir`, such as `sub/a.txt`.
 
 Anything left in `tmp_dir` is discarded. Committing is what carries a download
 into the next phase and the next run.

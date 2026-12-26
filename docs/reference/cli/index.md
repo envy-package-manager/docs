@@ -94,10 +94,10 @@ query matches an entry's identity by dropping components, not by substring:
 | `envy.cmake@r0` | that identity |
 | `envy.cmake@r0{["version"]="4.2.3"}` | one option variant, the full canonical key |
 
-Each query resolves to the first matching entry in manifest order, and its
-dependencies come along automatically. A query that matches nothing is an error.
-So is one that matches an entry excluded on the current platform. A filter typo
-fails instead of silently doing less.
+Each query has to match exactly one package this machine installs, and its
+dependencies come along automatically. A query that matches several is an error
+that lists them. So is one that matches nothing, or only an entry excluded on
+the current platform. A filter typo fails instead of silently doing less.
 
 ## Global flags
 
@@ -105,7 +105,7 @@ fails instead of silently doing less.
 | --- | --- |
 | `--verbose` | DEBUG logging: per-package decision narrative, with timestamp and level. Excludes `-q`. |
 | `-q`, `--quiet` | Warnings and errors only. |
-| `--trace[=<sinks>]` | Structured machinery events for the scheduler, cache, locks, and IO. Comma-separated sinks: `stderr` for human-readable text, `file:<path>` for JSONL. Bare `--trace` means `stderr`. Independent of log level. See [Logging & Tracing](../observability.md). |
+| `--trace[=<sinks>]` | Structured machinery events for the scheduler, cache, locks, and IO. Comma-separated sinks: `stderr` for human-readable text, `file:<path>` for JSONL. At most one `file:` sink. Bare `--trace` means `stderr`. Independent of log level. See [Logging & Tracing](../observability.md). |
 | `--cache-root <path>` | Override the cache root. Env: `ENVY_CACHE_ROOT`. |
 | `--project <dir>` | Walk up from `<dir>` instead of the current directory to find the manifest. Honored by every command that loads one: `install`, `bin`, `vendor`, `product`, `package`, `run`, `activate`, `export`, `import`, `use`, `cache`, `shell`, and `state`. Repeatable, last value wins. The directory must exist. |
 | `-v`, `--version` | Print version info. Alias for [`envy version`](./version.md). |

@@ -94,10 +94,10 @@ all available. See [Lua API](./lua-api.md).
 | `spec` | string | Required. `namespace.name@revision`. |
 | `source` | string | URL, path, or git URL. Mutually exclusive with `bundle`. A `{ fetch, dependencies }` table is rejected here, because nothing could call the function. See [Fetch Dependencies](/concepts/dependencies/fetch-dependencies#where-it-can-be-declared). |
 | `bundle` | string or table | A `BUNDLES` alias, or an inline bundle table. Requires `spec`. |
-| `sha256` | string | Pins a downloaded spec file. |
-| `ref` | string | Required for a git source. A full commit sha, or a branch or tag name. A short sha is an error from envy 0.5.0. |
+| `sha256` | string | Pins a spec file. Cannot be empty. |
+| `ref` | string | Required for a git source, and an error on any other. A full commit sha, or a branch or tag name. A short sha is an error from envy 0.5.0. |
 | `submodules` | boolean or array of strings | Git sources only. Check out the spec repository's submodules: `true` for all, or path selectors. Part of the spec's cache key. See [Submodules](/concepts/specs/fetch#submodules). Requires envy 0.5.0. |
-| `options` | table | Part of the package identity. Functions are rejected. |
+| `options` | table | Part of the package identity. Functions and numbers that are not finite are rejected. |
 | `platforms` | array of strings | Skip this entry on other platforms. Each name is `darwin`, `linux`, or `windows`, optionally with `-x86_64` or `-arm64`. From envy 0.9.0 any other name fails the load. |
 | `setup` | array of strings | Select [`SETUP`](/concepts/specs/setup) pairs by name. |
 | `needed_by` | string | One of `check`, `import`, `fetch`, `stage`, `build`, `install`. Defaults to `build`. |
@@ -118,6 +118,13 @@ error: /src/app/envy.lua: PACKAGES[2]: Package: unknown key 'platfroms'; allowed
 The wrapper names the file and the index, so a typo in a fifty-entry manifest
 points at one line.
 
+A `nil` inside a list is an error too, from envy 0.10.0. Lua would otherwise drop
+the entries after it:
+
+```text
+error: /src/app/envy.lua: PACKAGES must not have holes: [2] is nil
+```
+
 ## `vendor` forms
 
 Copies the package's installed files into the project tree. See
@@ -132,7 +139,7 @@ Copies the package's installed files into the project tree. See
 | `vendor = {}` | Same as `vendor = true`. |
 
 `auto_sync` defaults to `true`, which means a destination that no longer matches
-the package is wiped and copied again. `false` reports the mismatch as a warning
+the package is replaced with a new copy. `false` reports the mismatch as a warning
 and leaves the directory alone, until
 [`envy vendor --force`](./cli/vendor.md) is run against it.
 
@@ -170,7 +177,7 @@ into a bundle.
 | `source` | Required. Git URL, archive URL, local path, or a `{ fetch, dependencies }` table for a [custom fetch](/concepts/dependencies/fetch-dependencies). |
 | `ref` | Required for a git source. A full commit sha, since a branch or tag name moves. |
 | `submodules` | Git sources only. `true` or path selectors, for a bundle whose specs live in submodules. Part of the bundle's cache key. Requires envy 0.5.0. |
-| `sha256` | For an archive source. |
+| `sha256` | For an archive source, a URL or a local file. An error on a directory. |
 
 Declaring the same bundle identity twice with different sources or refs is an
 error.
@@ -199,7 +206,7 @@ index text, a path to an index file, or an array of `{ url, sha256 }`. See
 
 ```lua title="envy.lua"
 -- @envy schema "1"
--- @envy version "0.9.2"
+-- @envy version "0.10.0"
 -- @envy bin "bin"
 -- @envy platforms "all"
 -- @envy root "true"
@@ -254,9 +261,13 @@ PACKAGES = {
 | `'@envy sha256sums' requires '@envy version'` | Add the version, or drop the pin. |
 | `'@envy deploy' directive removed: install always stamps product scripts; delete it` | The header still has a `deploy` line. From envy 0.9.2, `envy install` always writes product scripts. Delete the line. Another envy only warns. |
 | `PACKAGES[1]: platforms: unknown platform 'macos'` | A platform name envy does not know. Use `darwin`, `linux`, or `windows`, optionally with `-x86_64` or `-arm64`. |
+| `PACKAGES must not have holes: [2] is nil` | A `nil` in the list, often a misspelled variable. |
+| `Spec: ref requires a git source, not <source>` | `ref` on a URL or a path. Drop it, or point `source` at a git repository. |
+| `ENVY_CACHE_MODE_OVERRIDE must be "local" or "shared", got: 'x'` | The variable in your environment, not the manifest. Fix it or unset it. |
+| `vendor: 'x' vendors to bin, which would erase bin` | The destination is the bin directory, `.git`, or `envy.lua`. Pick another path. |
 | `package 'x' asks to be vendored, but the manifest sets no VENDOR_ROOT` | `vendor = true` with no `VENDOR_ROOT`. Add the global, or give the entry a path. |
 | `vendor destination collision: 'a' and 'b' both vendor to <dir>` | Two explicit paths naming one directory. Derived names escalate instead. |
-| `nested vendor destinations: ... one would be erased by the other` | One destination sits inside another, and vendoring wipes before it copies. |
+| `nested vendor destinations: ... one would be erased by the other` | One destination sits inside another, and vendoring replaces a destination whole. |
 | `Package 'vendor' must be a boolean, a project-relative path, or a table of { path, auto_sync }` | A number, or some other type. |
 | `Package 'vendor' path cannot be empty; use vendor = true to derive one` | `vendor = ""`. |
 | `package 'x' is declared USER_MANAGED, which has no cached payload to vendor` | A host-mutating package has nothing to copy. |

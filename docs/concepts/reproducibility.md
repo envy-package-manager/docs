@@ -24,7 +24,7 @@ Four tiers, all visible in one file:
 
 ```lua title="envy.lua"
 -- @envy schema "1"
--- @envy version "0.9.2"                                          -- 1
+-- @envy version "0.10.0"                                         -- 1
 -- @envy sha256sums "a17e9c4fbb2d1e07c5a9f0d3e8b47c61f2a09d5e4c3b8a7f6e5d4c3b2a1908f7e"
 -- @envy mirror "https://envy-mirror.acme.example"
 -- @envy bin "bin"
@@ -138,8 +138,8 @@ run, which is usually why you are running them.
 
 ### What happens without a version pin
 
-An unpinned project resolves a version at run time, in this order: a `latest`
-marker in the local cache, then a `latest` file at the mirror, then GitHub's
+An unpinned project resolves a version at run time, in this order: the newest
+envy already in the cache, then a `latest` file at the mirror, then GitHub's
 redirect for the newest release, then the fallback version stamped into the
 script when `envy init` wrote it.
 
@@ -190,9 +190,10 @@ qualifier.
   reproducibility hole, and a performance one: an unverified download is
   re-fetched on every attempt rather than trusted from cache.
 - **Spec contents are not part of the cache key.** An entry is named by identity,
-  options, and its dependencies' keys, so editing a spec in place, changing its
-  URL or its build, reuses the existing package. Bump the spec revision, `@r0` to `@r1`, when behavior
-  changes. That is what revisions are for. The same goes for a spec's
+  options, its dependencies' keys, and the project's
+  [`DEFAULT_SHELL`](./shells.md#changing-it-rebuilds-packages). So editing a spec
+  in place, changing its URL or its build, reuses the existing package. Bump the
+  spec revision, `@r0` to `@r1`, when behavior changes. The same goes for a spec's
   [`ENV`](./environment/package-env.md): its dependents build with it, but
   editing it rebuilds nothing.
 - **User-managed packages are as reproducible as the host.**
@@ -201,11 +202,10 @@ qualifier.
   the resulting version.
 - **Depots guarantee equivalent inputs, not bit-identical rebuilds.** A depot hit
   means an artifact was built from the same identity, options, platform, and
-  dependencies. If
-  you need to prove a build reproduces, run it with
-  [`--ignore-depot`](../reference/cli/index.md#global-flags) and compare, and use
-  [`merge-depot --strict`](../reference/cli/merge-depot.md) in publishing so a
-  changed hash fails the pipeline instead of quietly winning.
+  dependencies. Two builds of it may still differ. If you need to prove a build
+  reproduces, run it with [`--ignore-depot`](../reference/cli/install.md) and
+  compare, and use [`merge-depot --strict`](../reference/cli/merge-depot.md) in
+  publishing so a changed hash fails the pipeline instead of quietly winning.
 - **Builds inherit your environment.** Package resolution is hermetic, but a
   build script that reads `CC` or `PATH` for something envy did not provide is
   not. envy does remove a shell's [activation](./environment/package-env.md#activation-never-reaches-a-build)

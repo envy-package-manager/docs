@@ -44,8 +44,10 @@ installs them. Run [`install`](./install.md) first if a consumer needs the files
 on disk.
 
 Naming a product resolves this host's packages, as `install` does. An unknown
-name is an error. So is a product whose package the manifest limits to other
-platforms, though the listing still shows that one:
+name is an error. So is a product limited to other
+[platforms](/concepts/specs/platforms#how-1-2-and-4-combine), whether by the
+manifest, the spec, or the product itself. The listing still shows that one, since
+it covers every platform the project declares:
 
 ```text
 error: product: no package on this host provides 'nope'

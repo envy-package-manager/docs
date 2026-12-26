@@ -95,7 +95,7 @@ Every entry accepts the same shaping fields a manifest entry does:
 
 | Field | Meaning |
 | --- | --- |
-| `options` | The options the dependency is built with. Part of its identity, so two option sets are two packages. |
+| `options` | The options the dependency is built with. Part of its identity, so two option sets are two packages. On a reference it picks the package with those options, and a `weak` fallback has to repeat them. An entry that names only a `product` cannot carry it. |
 | `setup` | Which of the dependency's [SETUP](../specs/setup.md) pairs to select. Selections union across everyone who asks. |
 | `needed_by` | How early the dependency must be ready. See [Phase Ordering](./ordering.md). Defaults to `build`. |
 | `weak` | The fallback described above. Mutually exclusive with `source`. |

@@ -24,16 +24,14 @@ deleted, moved, or rebuilt without touching a single project.
 ├── commands/             # scripts a PowerShell or custom-shell command runs
 ├── envy/
 │   ├── 0.1.9/
-│   ├── 0.1.10/
-│   │   ├── envy          # the binary itself
-│   │   └── envy.lua      # Lua type definitions, what .luarc.json points at
-│   └── latest            # a bare version string, no newline
+│   └── 0.1.10/
+│       ├── envy          # the binary itself
+│       └── envy.lua      # Lua type definitions, what .luarc.json points at
 ├── locks/                # per-entry lock files, plus one per manifest for install
 ├── packages/
 │   ├── envy.cmake@r0/
 │   │   └── darwin-arm64-blake3-49a9b2620de8c380/
 │   │       ├── envy-complete
-│   │       ├── envy-vendor-1f04c8e1a9b23d7c   # only for a vendored package
 │   │       └── pkg/      # the installed package
 │   └── envy.github~hidapi@r1/      # a spec with a DISPLAY, labeled
 │       └── darwin-arm64-blake3-.../
@@ -59,43 +57,23 @@ so activated shells know to [refresh](./environment/shell-hooks.md#how-it-activa
 And, from envy 0.9.0, the script files a [project command](./environment/commands.md)
 runs under PowerShell or a custom shell, named by their content and written once.
 
-Two of those are worth a note:
+`shell/` holds one hook per shell, not one per envy version. Each file carries
+its own version number internally. A command that uses the user-wide cache
+rewrites a hook that is older than the one it ships, and so does `envy shell`:
 
-- **`envy/latest`** is written by whichever envy last ran, and only when that
-  version is newer than what the file already says. It is how an unpinned project
-  gets a version without going to the network: the bootstrap script reads it
-  first, and uses it when the matching binary is present. A project with
-  `@envy version` ignores it entirely. See
-  [what happens without a version pin](./reproducibility.md#what-happens-without-a-version-pin).
-- **`shell/`** holds one hook per shell, not one per envy version. Each file
-  carries its own version number internally. A command that uses the user-wide
-  cache rewrites a hook that is older than the one it ships, and so does
-  `envy shell`:
+```shell-session
+$ envy install
+Shell hook updated (zsh) — restart your shell
+```
 
-  ```shell-session
-  $ envy install
-  Shell hook updated (zsh) — restart your shell
-  ```
+So the hook your profile sources keeps up with envy without you editing
+anything. `shell/` exists only in the user-wide tree. A project on its own cache
+tree writes no hooks at all, for the reasons in
+[Shell Hooks](./environment/shell-hooks.md#hooks-are-a-user-wide-feature).
 
-  So the hook your profile sources keeps up with envy without you editing
-  anything. `shell/` exists only in the user-wide tree. A project on its own
-  cache tree writes no hooks at all, for the reasons in
-  [Shell Hooks](./environment/shell-hooks.md#hooks-are-a-user-wide-feature).
-
-### Vendor digests
-
-A [vendored](./vendoring.md) package carries one more file beside its payload,
-`envy-vendor-<selectors>`, holding the subtree digest of exactly what the spec's
-`VENDOR` list takes out of `pkg/`. The name ends in a hash of the selector list
-rather than of the package, because a package's cache key covers its identity and
-options but not its spec's contents. Editing a `VENDOR` list in place would
-otherwise be served the old digest forever.
-
-This is the only record vendoring keeps anywhere. Nothing is written on the
-project side, which is why a vendored tree committed to git is adopted rather
-than recopied on a machine that has never run envy. It is also the one file envy
-adds to a completed entry after the fact, which is safe because it is written
-temp-and-rename and its content is a pure function of bytes that never change.
+A project without an `@envy version` pin runs the newest envy found under
+`envy/`. See
+[what happens without a version pin](./reproducibility.md#what-happens-without-a-version-pin).
 
 ## Content addressing
 
@@ -107,6 +85,11 @@ projects that pick different providers for one product get two entries for
 every package built against it. A [bundle](./dependencies/bundles.md) is not
 part of the hash, so bumping a bundle's `ref` moves no entry. Upgrading to 0.9.0
 installs every package into a new entry once.
+
+From envy 0.10.0, the hash also covers the project's
+[`DEFAULT_SHELL`](./shells.md#default_shell) for packages whose verbs can run a
+script. The platform's own default, bash or PowerShell, adds nothing. Two
+projects that build one package with different shells therefore get two entries.
 
 Two consequences fall out of that. Different option sets coexist rather than
 overwrite, so a project can hold two Pythons at once. And ten projects that pin
@@ -170,10 +153,10 @@ $ envy cache --shared    # use the shared cache instead
 ```
 
 That writes a zero-byte marker file next to the manifest, `.envy-cache-local`
-or `.envy-cache-shared`, and the marker outranks the manifest from then on. The
-marker exists only when your choice *differs* from what the project declares, so
-`envy cache --local` on a project that already defaults local just clears it.
-Both markers present at once is an error. envy never writes that state.
+or `.envy-cache-shared`, and the marker outranks the manifest from then on. envy
+writes no marker when the project would use that tree anyway, so
+`envy cache --local` on a project that already defaults local just clears the
+old one. Both markers present at once is an error. envy never writes that state.
 
 `envy init` adds `.envy/` and `.envy-cache-*` to `.gitignore`, so a marker is
 yours alone and never travels in a commit.
@@ -181,6 +164,21 @@ yours alone and never travels in a commit.
 `envy cache --local` and `--shared` install envy into the tree the project is
 about to use, not the one still recorded, so switching a fresh clone to the
 shared cache costs no download when you already have that version.
+
+### Choosing for every project
+
+To use one mode in every project you work on, set `ENVY_CACHE_MODE_OVERRIDE` in
+your shell profile. Requires envy 0.10.0.
+
+```bash
+export ENVY_CACHE_MODE_OVERRIDE=shared
+```
+
+On Windows, `setx ENVY_CACHE_MODE_OVERRIDE shared` does the same for new
+terminals. The value is `shared` or `local`. It outranks what a manifest asks
+for, and a marker in a project outranks it. Any other value is an error, and an
+empty one counts as unset. A project pinned to an older envy ignores the
+variable and follows its manifest.
 
 ### A local tree reads the user-wide one
 
@@ -217,7 +215,7 @@ Three properties are worth knowing:
   run.
 
 Everything a local run *writes* stays inside the project: package entries, spec
-entries, `envy/`, `envy/latest`, and `locks/`. Shell hooks are not written at
+entries, `envy/`, and `locks/`. Shell hooks are not written at
 all. `envy cache --shared` is the one command that writes to the user-wide tree
 on a local project's behalf, and only because it is the command that stops the
 project being local.
@@ -258,15 +256,16 @@ Highest first:
 1. `--cache-root <path>` or `ENVY_CACHE_ROOT`. Must be absolute, with no `..`
    component.
 2. A `.envy-cache-local` / `.envy-cache-shared` marker in the state directory.
-3. `@envy cache-mode`.
-4. `@envy cache-local` being present at all, which means local.
-5. Otherwise shared: the platform default.
+3. `ENVY_CACHE_MODE_OVERRIDE`, from envy 0.10.0.
+4. `@envy cache-mode`.
+5. `@envy cache-local` being present at all, which means local.
+6. Otherwise shared: the platform default.
 
-Tiers 2 through 5 all resolve relative to the manifest's directory, never the working
-directory, so one manifest names one cache tree from wherever you run. envy reads
-the directives out of the manifest as text and never runs its Lua to get them, so
-a broken manifest above your working directory cannot break a cache lookup. Under
-`--cache-root` envy does not read a manifest at all.
+Tiers 2 through 6 all resolve relative to the manifest's directory, never the
+working directory, so one manifest names one cache tree from wherever you run.
+envy reads the directives out of the manifest as text and never runs its Lua to
+get them, so a broken manifest above your working directory cannot break a cache
+lookup. Under `--cache-root` envy does not read a manifest at all.
 
 `envy cache` tells you which tier won:
 
@@ -335,11 +334,25 @@ earlier `@envy version`, raise it.
   same way.
 - **A partial install is never visible.** The `envy-complete` marker is written
   last, after `INSTALL` reports success. An interrupted run leaves an unmarked
-  entry, which the next run redoes.
-- **Retries are cheap.** A failed attempt keeps `fetch/`, so verified downloads
-  survive and the next attempt resumes from bytes already on disk.
+  entry, which the next run redoes. From envy 0.10.0, the package's files are
+  flushed to disk before the marker, so this also holds after a power loss.
+- **Retries reuse verified downloads.** After a failed attempt, a download with
+  a matching `sha256` is not fetched again. See
+  [`sha256` and caching](./specs/fetch.md#sha256-and-caching).
 - **A finished entry is never re-validated.** No timestamp checks and no
   re-hashing. A package is done until its identity changes or you delete it.
+
+## Read-only caches
+
+A cache envy cannot write to still works for what it holds. From envy 0.10.0
+that covers [`envy install`](../reference/cli/install.md),
+[`envy vendor`](../reference/cli/vendor.md), and
+[project commands](./environment/commands.md), so a CI image can ship a
+populated cache that jobs only read. A package the cache lacks is an error:
+
+```text
+error: 'acme.tool@r2' is not in the cache, and the cache is read-only: Failed to open lock file: /opt/envy/locks/packages.acme.tool@r2-linux-x86_64-blake3-60e4e9d794284a35.lock: Permission denied
+```
 
 ## Windows specifics
 

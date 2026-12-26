@@ -62,6 +62,7 @@ one. And options have to hash, so an option envy cannot spell canonically is
 rejected:
 
 - A function anywhere in the table, at any depth.
+- A number that is not finite, such as the result of `0/0`.
 - A table, at any depth, that is neither all-string-keyed nor a contiguous
   `1..n` sequence. A sparse array or a mixed table has no one spelling, and
   dropping the odd key would collide two option sets on one cache entry.
@@ -99,7 +100,12 @@ OPTIONS = {
 | `validate` | A function receiving the value. Return `nil` or `true` to accept, `false` to reject, or a string to reject with that message. |
 
 Undeclared options are rejected, and the error lists what the spec accepts, so a
-misspelled `verison` is caught immediately.
+misspelled `verison` is caught immediately. From envy 0.10.0, a misspelled
+constraint is an error as well:
+
+```text
+error: OPTIONS schema entry 'version' for acme.tool@r0: unknown key 'requird'; allowed keys are choices, range, required, type, validate
+```
 
 From envy 0.4.13 a `semver` range must parse in full. Earlier releases stopped
 at the first term they could not read and accepted the value anyway. The error

@@ -16,7 +16,8 @@ $ envy --verbose install
 [2026-08-22 14:36:54.734] [DBG] [envy.cmake@r0] spec: cache-managed
 [2026-08-22 14:36:54.734] [DBG] [envy.cmake@r0] check: miss — building
 [2026-08-22 14:36:54.734] [DBG] [envy.cmake@r0] fetch: running fetch function
-[2026-08-22 14:36:54.734] [DBG] [envy.cmake@r0] stage: extracting to install dir
+[2026-08-22 14:36:54.734] [DBG] [envy.cmake@r0] stage: extracted 8840 file(s) from archives, copied 0
+[2026-08-22 14:36:54.734] [DBG] [envy.cmake@r0] install: promoting staged files
 [2026-08-22 14:36:54.734] [INF] [envy.cmake@r0] installed (8.2s)
 ```
 
@@ -28,7 +29,7 @@ questions you actually have:
 | Why did this rebuild? | `check: miss — building`, or `check: hit` |
 | Did the depot help? | the import phase's hit or miss |
 | Where did this file come from? | `fetch:` lines, including cache reuse |
-| Why is staging in a different place? | `stage: extracting to install dir` versus `to stage dir` |
+| What went into the package? | the `stage:` counts, and `install: promoting staged files` when there is no `INSTALL` |
 
 `-q` goes the other way and prints warnings and errors only.
 
@@ -84,7 +85,13 @@ envy errors name the thing and the context. A few shapes worth recognizing:
 | `manifest lacks '@envy platforms'` | Writing the bin directory needs the OSs it serves in the header, such as `-- @envy platforms "all"`. See [Projects & Manifests](/concepts/projects). |
 
 A failing verb includes the script text and the captured output, so a build that
-dies inside a generated script shows you the script.
+dies inside a generated script shows you the script. Other packages keep
+installing after a failure, so the error may be far up the log. The last line
+names every package that failed:
+
+```text
+error: failed: local.zlib@r1 (BUILD); skipped: local.app@r1
+```
 
 ## Filing a good report
 
