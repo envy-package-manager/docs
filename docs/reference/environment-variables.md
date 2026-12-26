@@ -13,6 +13,7 @@ of these.
 | Variable | Effect |
 | --- | --- |
 | `ENVY_CACHE_ROOT` | Cache root. Same as `--cache-root`, and the highest-priority tier. Must be absolute, with no `..` component. Read by the binary and by the committed bootstrap scripts. |
+| `ENVY_CACHE_MODE_OVERRIDE` | `shared` or `local`. Which cache every project uses, whatever its manifest says. A marker from [`envy cache --local/--shared`](/reference/cli/cache) outranks it. Read by the binary and by the bootstrap scripts. Any other value is an error, and an empty one counts as unset. Requires envy 0.10.0. See [The Cache](/concepts/cache#choosing-for-every-project). |
 | `ENVY_MIRROR` | Where to download envy releases from. Overrides the `@envy mirror` directive. `https://` and `s3://` both work. An empty value counts as unset, and trailing slashes are dropped. |
 | `ENVY_IGNORE_DEPOT` | Set to skip [depot](/concepts/depots) lookups and build from source. Same as `--ignore-depot`, honored by `install`, `package`, `export`, and a [command](/concepts/environment/commands)'s install pass. |
 | `ENVY_NO_REEXEC` | Set to stop envy from [re-executing](/concepts/reproducibility#re-exec-running-the-version-the-manifest-pins) into the version the manifest pins. Debugging only. |
@@ -55,6 +56,8 @@ Do not set them. Requires envy 0.9.0.
 | `ENVY_RUN_INSTALLED` | A [command](/concepts/environment/commands) whose `install` ran | What that install pass covered, and a digest of the manifests and the cache root. A nested command skips the same pass while the digest holds. |
 | `ENVY_RUN_COMMANDS` | A command | The commands running above. A command that calls its own name runs the product of that name. |
 | `ENVY_INSTALLING` | `envy install` | The manifests whose install is in progress above a process. A command a `SETUP` pair runs installs its own closure instead of waiting on that install. |
+| `ENVY_RUN_SHELL` | A build phase or `SETUP` pair | The project's `DEFAULT_SHELL` as the outer envy resolved it. Requires envy 0.10.0. |
+| `ENVY_RUNS_ABOVE` | A build phase, `SETUP` pair, or command | The packages whose scripts are running above. A nested envy that would wait on one of them fails instead of hanging. Requires envy 0.10.0. |
 | `ENVY_SHIM`, `ENVY_SHIM_CMDLINE`, `ENVY_SHIM_CWD` | A Windows product script | The `.exe` hands envy its own path, command line, and directory. envy removes them before the tool runs. |
 | `ENVY_COMMAND_ARGS0`, `ENVY_COMMAND_ARGS1`, ... | A PowerShell command | The command's arguments. A caller that already sets one makes the command fail, naming the variable. |
 
@@ -98,8 +101,9 @@ The variables are the same. Three details differ:
 
 - Set them the usual PowerShell way, `$env:ENVY_CACHE_ROOT = "C:\envy-cache"`, or
   `set ENVY_CACHE_ROOT=C:\envy-cache` in `cmd`.
-- `ENVY_CACHE_ROOT` and `ENVY_MIRROR` are read by `bin\envy.bat` as well as by
-  the binary, so they steer the bootstrap download too.
+- `ENVY_CACHE_ROOT`, `ENVY_CACHE_MODE_OVERRIDE`, and `ENVY_MIRROR` are read by
+  `bin\envy.bat` as well as by the binary, so they steer the bootstrap download
+  too.
 - The hook variables apply to the PowerShell hook. `cmd.exe` has no hook, so
   nothing there reads them.
 
@@ -111,10 +115,11 @@ Highest to lowest:
    component.
 2. A `.envy-cache-local` or `.envy-cache-shared` marker written by
    [`envy cache --local/--shared`](/reference/cli/cache).
-3. `@envy cache-mode` in the manifest.
-4. `@envy cache-local` being present at all, which means local. Relative to the
+3. `ENVY_CACHE_MODE_OVERRIDE`, from envy 0.10.0.
+4. `@envy cache-mode` in the manifest.
+5. `@envy cache-local` being present at all, which means local. Relative to the
    manifest's directory, with no expansion of any kind.
-5. The platform default.
+6. The platform default.
 
 | Platform | Default |
 | --- | --- |
@@ -215,7 +220,19 @@ flag.
 | `TERM` | Whether output gets a live TUI or plain lines. |
 | `LANG`, `LC_ALL`, `LC_CTYPE` | Whether the shell hook uses UTF-8 glyphs or ASCII fallbacks. |
 | `AWS_*` | `s3://` sources, mirrors, and depots. See [S3](#s3). |
-| `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY` | Proxies for `s3://` requests. |
+| `https_proxy`, `http_proxy`, `no_proxy` | Proxies for downloads, git, and `s3://`. See [Proxies](#proxies). |
+| `GIT_SSH_COMMAND`, `GIT_SSH` | The `ssh` that envy runs for a git source over SSH (envy 0.10.0+). See [Git over SSH](/concepts/specs/fetch#git-over-ssh). |
+
+## Proxies
+
+envy reads the variables curl reads. `https_proxy` and `http_proxy` name the proxy
+for each kind of URL, and `no_proxy` lists the hosts to reach directly.
+
+- They apply to downloads, git over `https://` and `http://`, and `s3://`.
+- On Windows, downloads use the system proxy settings instead. Git and `s3://`
+  still read the variables.
+- Git cannot use a SOCKS proxy, and the error says so.
+- Git over SSH takes its proxy from `~/.ssh/config`.
 
 ## S3
 

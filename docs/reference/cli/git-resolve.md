@@ -24,7 +24,7 @@ envy git-resolve <url> <ref>
 
 | Argument | Meaning |
 | --- | --- |
-| `url` | Remote repository URL: `https://`, `git://`, `ssh://`, or a local path. Required. |
+| `url` | Remote repository URL: `https://`, `git://`, `ssh://`, `git@host:path`, or a local path. Required. |
 | `ref` | What to resolve: a fully-qualified ref, a bare tag or branch name, or a full sha. Required. |
 
 Resolution rules:
@@ -103,7 +103,9 @@ sha.
 
 Resolution goes through libgit2, so there is no `git` binary involved on any
 platform. That matters most on Windows and on minimal CI images, where a project
-can pin git sources without installing Git for Windows first.
+can pin git sources without installing Git for Windows first. An SSH URL does
+need `ssh` on the machine. See
+[Git over SSH](/concepts/specs/fetch#git-over-ssh).
 
 ## See also
 

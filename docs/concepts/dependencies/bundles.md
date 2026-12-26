@@ -40,7 +40,7 @@ spec moves together.
 | `source` | Required. A git URL, an https URL, a local path, or a `{ fetch, dependencies }` table. |
 | `ref` | Required for a git source. A full commit sha. |
 | `submodules` | Git sources only. `true`, or a list of path selectors, for a bundle repository that pulls specs in as submodules. See [Submodules](../specs/fetch.md#submodules). Requires envy 0.5.0. |
-| `sha256` | Integrity pin for an archive source. |
+| `sha256` | Integrity pin for an archive source, whether a URL or a local file. On a directory it is an error. |
 
 An alias is scoped to the manifest that wrote it. An entry pulled in with
 [`envy.subproject`](/reference/lua-api#envysubprojectdir) resolves
@@ -128,8 +128,9 @@ bundle package.
 
 A bundle at a local directory is the exception. envy reads it where it stands
 and never caches it, so edits land on the next run. From envy 0.8.0 this holds
-for any identity, not only `local.` ones. A local archive is cached once, like a
-download.
+for any identity, not only `local.` ones. A local archive is cached like a
+download. From envy 0.10.0, replacing an archive inside the project with new
+contents fetches it again.
 
 From envy 0.9.0, a package's cache key folds in each dependency's hash. The bundle
 a spec comes from does not count as one, so a spec keeps its cache entry across a
@@ -312,12 +313,6 @@ end
 
 return M
 ```
-
-Before envy 0.4.6, `envy.loadenv_spec` returned the sandbox globals whatever the
-module returned, so a module on this path had to assign `jfrog = M` as well and
-callers reached it as `envy.loadenv_spec(...).jfrog`. That assignment is now
-dead weight. Both forms still work, because a module that returns nothing still
-hands back its globals, but there is no reason to write both.
 
 A project-local spec then reads as one call:
 

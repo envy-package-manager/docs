@@ -28,9 +28,9 @@ envy package <identity> [--manifest=<path>] [--ignore-depot]
 | `--manifest <path>` | Use this manifest instead of [discovery](/concepts/projects#manifest-discovery). |
 | `--ignore-depot` | Ignore the [package depot](/concepts/depots) and build from source. Env: `ENVY_IGNORE_DEPOT`. |
 
-The query has to land on exactly one thing. Matching several distinct identities
-is an error that lists them, and so is matching one identity configured with two
-different `options` sets. Add namespace, revision, or the full canonical key to
+The query has to land on exactly one package. Matching several is an error that
+lists them, whether they are different identities or one identity with two
+`options` sets. Add namespace, revision, or the full canonical key to
 disambiguate:
 
 ```bash

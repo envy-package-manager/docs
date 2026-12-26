@@ -41,9 +41,9 @@ FETCH = {
 
 | Field | Meaning |
 | --- | --- |
-| `source` | Required. The URL. |
-| `sha256` | Expected hash. Verified on download, and again before reusing a cached file. |
-| `ref` | Required for git sources. A full commit sha, or a branch or tag name. See [git sources](#git-sources). |
+| `source` | Required. A URL, or a path relative to the spec's own directory. A directory is copied whole. |
+| `sha256` | Expected hash. Verified on download, and again before reusing a file. An empty string is an error, and so is a hash on a git source. |
+| `ref` | Required for git sources, and an error on any other. A full commit sha, or a branch or tag name. See [git sources](#git-sources). |
 | `submodules` | Git sources only. `true` for every submodule, a list of path selectors, or a function that decides per submodule (envy 0.5.1+). See [submodules](#submodules). Requires envy 0.5.0. |
 | `dest` | Override the filename. Must be a plain filename with no path separators and no `..`. |
 | `post_data` | Body for a POST request. HTTP and HTTPS only. |
@@ -67,7 +67,8 @@ FETCH = {
 
 Two artifacts, because the installer needs an unpacker to open it. Both download
 in parallel. Two entries resolving to the same filename is an error, which is
-what `dest` is for.
+what `dest` is for. Names that differ only in case count as the same, because
+macOS and Windows would write one file.
 
 ### function that returns a download
 
@@ -163,18 +164,22 @@ end
 `envy.fetch` requires `dest`, a directory, and returns the basename it wrote, or
 an array of basenames for an array of sources. `envy.commit_fetch` accepts
 `"name"`, `{ "a", "b" }`, a single `{ filename, sha256 }` table, or an array of
-them. `envy.verify_hash(path, hash)` checks a file without committing it.
+them. A name can be a path below `tmp_dir`, such as `sub/a.txt`.
+`envy.verify_hash(path, hash)` checks a file without committing it.
 
 Returning anything other than nil, a string, or a table is an error. A `FETCH`
 that accidentally returns a number reports it rather than downloading nothing.
 
 ## `sha256` and caching
 
+After a failed attempt, the next one decides per file whether to download again:
+
 | Situation | Behavior |
 | --- | --- |
 | Hash given, file absent | Download, then verify. A mismatch fails the package. |
-| Hash given, file present | Re-hash the file. On a match envy reuses it with no network access. On a mismatch envy deletes it and downloads again. |
-| No hash, file present | Delete and download again, every time. |
+| Hash given, file left by an earlier attempt | Re-hash the file. On a match envy reuses it with no network access. On a mismatch envy downloads it again. |
+| No hash | Download again, every time. |
+| Files a function committed with `envy.commit_fetch` | The function runs again from the start. |
 
 So `sha256` is not only about integrity. It also makes a retry cheap. Pin hashes
 on anything you fetch repeatedly.
@@ -218,9 +223,45 @@ spec that needs a version string should build it from its options.
 Two things differ from a file download. The checkout lands in the stage
 directory rather than `fetch/`, in a directory named after the URL's last
 component (`grpc.git` here) unless `dest` renames it. The default `STAGE` and
-`INSTALL` carry it into the package as is, `.git` included. And a fetch
-containing a git source is not marked cacheable, because a repository is a
-working tree rather than a verifiable artifact.
+`INSTALL` carry it into the package as is, `.git` included. And a retry always
+fetches it again, because a repository is a working tree rather than a
+verifiable artifact.
+
+Line endings come from the commit and its own `.gitattributes`. From envy
+0.10.0, your git settings such as `core.autocrlf` do not change what lands, so
+one commit is the same tree on every machine.
+
+### Git over SSH
+
+From envy 0.10.0, envy runs the `ssh` command on your machine. If `git fetch`
+works for a private repository without asking anything, envy does too: your
+`~/.ssh/config`, agent, jump hosts, and hardware keys all apply.
+
+```lua
+FETCH = {
+  source = "git@github.com:acme/firmware-tools.git",
+  ref = "558b7e3b09e42e2160018732acbbf56c9094c84d",
+}
+```
+
+`ssh://git@host/path` and `git@host:path` are always git sources, with or
+without a `.git` suffix.
+
+envy uses the first of these it finds: `GIT_SSH_COMMAND`, git's
+`core.sshCommand`, `GIT_SSH`, then `ssh` on `PATH`. On Windows it then tries the
+OpenSSH that ships with Windows, and the one in Git for Windows. A minimal Linux
+image may have no `ssh` at all, so install it there.
+
+envy never prompts for a password, a passphrase, or an unknown host. Load your
+key into an agent first, and connect once by hand to accept a new host:
+
+```shell-session
+$ ssh-add ~/.ssh/id_ed25519
+$ ssh -T git@github.com
+```
+
+When the server refuses the connection, envy stops and prints what `ssh` said.
+It retries only when the host is unreachable or the connection drops.
 
 ### Submodules
 
@@ -365,9 +406,13 @@ fails the same way, and the error says to move the cache with `--cache-root` or
 ## Supported transports
 
 `https`, `http`, `ftp`, `ftps`, `s3://bucket/key` using ambient AWS credentials,
-`git://`, `git+ssh://`, `https://host/repo.git`, and local paths. To test one
-outside a spec, use [`envy fetch`](../../reference/cli/fetch.md), which uses the
-same code path.
+`git://`, `ssh://`, `git@host:path`, `https://host/repo.git`, and local paths. To
+test one outside a spec, use [`envy fetch`](../../reference/cli/fetch.md), which
+uses the same code path.
+
+`https_proxy`, `http_proxy`, and `no_proxy` apply to downloads, git, and S3. On
+Windows, plain downloads use the system proxy settings instead. See
+[Environment Variables](../../reference/environment-variables.md#proxies).
 
 ## When a tool must exist before fetching
 

@@ -52,6 +52,21 @@ expects in a directory. From envy 0.6.0, a spec with a
 ignore the label, so a depot published before 0.6.0 still serves those
 packages.
 
+An archive depends only on the package's files. From envy 0.10.0, file order and
+the machine's `umask` do not change it, so exporting the same tree on two
+machines gives one sha256. Archives an older envy exported keep working, but
+exporting those packages again gives new hashes.
+
+If a package fails, `export` still prints the lines of the archives it finished,
+then exits with an error.
+
+A spec that is not `EXPORTABLE` and fetches a git repository cannot be exported,
+because the archive could not hold the checkout (envy 0.10.0+):
+
+```text
+error: export: local.tool@r1 fetches a git repository, and a fetch-only archive cannot carry the clone; set EXPORTABLE = true to export the built package
+```
+
 From envy 0.7.1, each archive ends in a 32-byte trailer that states its file
 count and size. zstd skips it, so `zstd -d`, `tar`, and other decoders read the
 archive as before. envy reads it to count against known totals when the archive

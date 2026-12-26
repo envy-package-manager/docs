@@ -63,7 +63,7 @@ The manifest it writes starts with the header and an empty package list:
 ```lua title="envy.lua"
 -- envy.lua - Project manifest
 -- @envy schema "1"
--- @envy version "0.9.2"
+-- @envy version "0.10.0"
 -- @envy bin "bin"
 -- @envy platforms "all"
 -- @envy root "true"
@@ -116,7 +116,7 @@ and the extracted type definitions all come from it rather than from whichever
 envy happened to be on `PATH`:
 
 ```bash
-/tmp/envy init . ./bin --platform all --envy-version 0.9.2 --pin-sums
+/tmp/envy init . ./bin --platform all --envy-version 0.10.0 --pin-sums
 ```
 
 The release is downloaded if the cache lacks it. The flag is handled by the

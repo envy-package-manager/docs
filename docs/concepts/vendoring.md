@@ -81,7 +81,12 @@ steps aside.
 
 Destination paths are validated the same way [`@envy cache-local`](./cache.md#where-the-root-lives)
 is. They must be relative, with no leading separator, no drive letter, no `.` or
-`..` component, and no `~`, `$` or `%`.
+`..` component, and no `~`, `$` or `%`. From envy 0.10.0, a destination that
+would erase the bin directory, `.git`, or `envy.lua` is an error:
+
+```text
+error: vendor: 'local.nanocobs@r3' vendors to bin, which would erase bin
+```
 
 Only vendored entries take part in any of this. A package with no `vendor` key
 never claims a name, and an entry whose
@@ -116,10 +121,11 @@ worth copying into a repo. Its debug symbols are not.
 A vendored tree sits in the repo, where people edit it, merge it, and revert it.
 envy checks it on every run rather than assuming it is still correct.
 
-Each run hashes the destination directory whole and compares that digest against
-the one the package recorded in its cache entry when it was installed. Equal
-means the copy is exactly what the package holds. Anything else means it is not,
-and envy deletes the destination and copies it again.
+Each run hashes the destination directory whole and hashes the files the package
+would copy. Equal means the copy is exactly what the package holds. Anything
+else means it is not, and envy replaces the destination with a new copy. It
+builds the new copy beside the old one and then swaps them, so an interrupted
+run never leaves half a tree.
 
 An edited file, a stray file, a deleted file, an added empty directory, a
 repointed symlink, and a package whose version moved on are all the same fact:
@@ -127,15 +133,16 @@ this is not what the package holds. They all get the same repair. Touching a
 file without changing its contents is not drift, because the digest covers
 contents, names, the executable bit and symlink targets, and not timestamps.
 
-The wipe is why nesting is refused. Two destinations where one contains the
-other would mean the outer package's recopy deletes the inner one, so envy
-rejects that manifest before it writes a single file. Duplicate destinations are
-rejected the same way, and so is a destination that resolves outside the project
-through a symlinked path component.
+Replacing a whole directory is why nesting is refused. Where one destination
+contains another, a new copy of the outer package would delete the inner one, so
+envy rejects that manifest before it writes a single file. Duplicate
+destinations are rejected the same way, including two that differ only in case.
+So is a destination that resolves outside the project through a symlinked path
+component.
 
 A destination that is itself a symlink to somewhere else in the project is not
-refused, but it does not survive. The wipe removes the link and leaves whatever
-it pointed at untouched, and the copy then creates a real directory in its place.
+refused, but it does not survive. envy puts a real directory in place of the link
+and leaves whatever it pointed at untouched.
 A vendored destination is a directory envy owns, so pointing one at a directory
 you own is not a way to share them.
 

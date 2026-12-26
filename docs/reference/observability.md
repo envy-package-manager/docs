@@ -36,6 +36,21 @@ deploy: 4 product script(s) (4 created, 0 updated, 0 unchanged, 0 removed)
 [local.mytool@r1] installed (3.2s)
 ```
 
+When a package fails, its error prints right away with the command and what it
+wrote. The other packages keep going, and the last line sums up the run:
+
+```shell-session
+$ envy install
+error: Build shell script failed for local.zlib@r1 (exit code 2)
+Command: make -j
+--- stdout ---
+cc -c inflate.c
+--- stderr ---
+inflate.c:81:10: fatal error: 'zutil.h' file not found
+[local.app@r1] skipped: local.zlib@r1 failed
+error: failed: local.zlib@r1 (BUILD); skipped: local.app@r1
+```
+
 ## A run with no work is silent
 
 On a terminal, a package that did nothing prints no line. Since envy 0.4.2 a
@@ -90,9 +105,8 @@ $ envy --verbose install
 [2026-08-22 14:58:45.135] [DBG] [local.fstr@r1] spec: cache-managed
 [2026-08-22 14:58:45.135] [DBG] [local.fstr@r1] check: miss — building
 [2026-08-22 14:58:45.135] [DBG] [local.fstr@r1] fetch: downloading 1 file(s)
-[2026-08-22 14:58:45.135] [DBG] [local.fstr@r1] stage: extracting to install dir
 [2026-08-22 14:58:45.135] [DBG] [local.fstr@r1] stage: extracted 1 file(s) from archives, copied 0
-[2026-08-22 14:58:45.135] [DBG] [local.fstr@r1] install: install dir already populated — marking complete
+[2026-08-22 14:58:45.135] [DBG] [local.fstr@r1] install: promoting staged files
 [2026-08-22 14:58:45.135] [INF] [local.fstr@r1] installed (0.0s)
 ```
 
@@ -147,6 +161,8 @@ its records landed over the child's.
 
 Bare `--trace` means `stderr`. Tracing does not change the log level, so pair it
 with `-q` when you want events without the narrative.
+
+A run writes one trace file, so a second `file:` sink is an error.
 
 A Windows path after `file:` is fine, including the drive letter:
 `--trace=file:C:\temp\trace.jsonl`. envy disables `/flag` style options, so a
@@ -204,7 +220,8 @@ version.
 | `cache_miss` | `cache_key` |
 | `lock_acquired` | `lock_path`, `wait_duration_ms` |
 | `lock_released` | `lock_path`, `hold_duration_ms` |
-| `cache_entry_finalized` | `entry_dir`, `disposition`, one of `completed`, `purged_user_managed`, `cleaned_failure`, `kept_partial` |
+| `cache_entry_flushed` | `entry_dir`, `duration_ms`. The entry's files reaching the disk, before its marker is written. Requires envy 0.10.0. |
+| `cache_entry_finalized` | `entry_dir`, `disposition`, one of `completed`, `cleaned_failure`, `kept_partial` |
 
 **Lua sandbox access**
 
@@ -300,6 +317,8 @@ Spec file: /tmp/project/user.lua:11
 Declared in: /tmp/project/envy.lua
 Phase: BUILD
 Options: {}
+
+error: failed: local.user@r1 (BUILD)
 ```
 
 **Why did a vendored directory get rewritten?**

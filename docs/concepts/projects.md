@@ -25,7 +25,7 @@ where the bin directory is.
 
 ```lua title="envy.lua"
 -- @envy schema "1"
--- @envy version "0.9.2"
+-- @envy version "0.10.0"
 -- @envy sha256sums "a17e9c4f...c93f"
 -- @envy mirror "https://envy-mirror.acme.example"
 -- @envy bin "bin"
@@ -36,14 +36,14 @@ where the bin directory is.
 | Directive | Required | Meaning |
 | --- | --- | --- |
 | `schema "N"` | no | Manifest/spec schema version. |
-| `version "x.y.z"` | recommended | The envy release this project runs. If absent, the project floats to the latest release. |
+| `version "x.y.z"` | recommended | The envy release this project runs. If absent, the project [floats](./reproducibility.md#what-happens-without-a-version-pin): it runs the newest envy in the cache, or downloads the latest release. |
 | `sha256sums "<64 hex>"` | no | The sha256 of that release's `SHA256SUMS` file. Bootstrap verifies every envy binary it downloads against it. Requires `version`. A pin names one release, so envy rejects the combination rather than stop verifying when the version is resolved dynamically. |
 | `bin "<relpath>"` | yes | The project's bin directory, relative to the manifest. Holds the committed bootstrap scripts and any [product scripts](./environment/product-scripts.md). |
 | `platforms "posix\|windows\|all"` | yes, for `envy install` | The OSs the bin directory serves. `envy install` writes the bootstrap script, [product scripts](./environment/product-scripts.md), and [command](./environment/commands.md) entries for each, and deletes envy's own for any other. See [one manifest, three platforms](#one-manifest-three-platforms). Requires envy 0.9.0. |
 | `root "true\|false"` | no (default: true) | Superproject boundary. `false` means discovery keeps searching upward. See [discovery](#manifest-discovery). |
 | `mirror "<url>"` | no | Where to download envy releases from, `https://` or `s3://`. `ENVY_MIRROR` overrides it. |
 | `cache-local "<path>"` | no | Keep this project's packages in a tree inside it, relative to the manifest. See [The Cache](./cache.md#where-the-root-lives). |
-| `cache-mode "local\|shared"` | no | Override what `cache-local`'s presence implies. |
+| `cache-mode "local\|shared"` | no | Override what `cache-local`'s presence implies. Your own [`ENVY_CACHE_MODE_OVERRIDE`](./cache.md#choosing-for-every-project) outranks it. |
 | `state-dir "<path>"` | no | Where `envy cache --local/--shared` records your override. |
 
 Header rules:
@@ -148,7 +148,7 @@ from a bundle, project-local specs from disk, and one spec from a URL.
 
 ```lua title="envy.lua"
 -- @envy schema "1"
--- @envy version "0.9.2"
+-- @envy version "0.10.0"
 -- @envy sha256sums "a17e9c4fbb2d1e07c5a9f0d3e8b47c61f2a09d5e4c3b8a7f6e5d4c3b2a1908f7e"
 -- @envy mirror "https://envy-mirror.acme.example"
 -- @envy bin "bin"
@@ -310,7 +310,7 @@ instead of letting each subproject form its own project.
 
 ```lua title="libs/firmware-common/envy.lua"
 -- @envy schema "1"
--- @envy version "0.9.2"
+-- @envy version "0.10.0"
 -- @envy bin "bin"
 -- @envy platforms "all"
 -- @envy root "false"          -- a subproject, not a project boundary
@@ -328,7 +328,7 @@ PACKAGES = {
 
 ```lua title="envy.lua (the superproject root)"
 -- @envy schema "1"
--- @envy version "0.9.2"
+-- @envy version "0.10.0"
 -- @envy bin "bin"
 -- @envy platforms "all"
 -- @envy root "true"

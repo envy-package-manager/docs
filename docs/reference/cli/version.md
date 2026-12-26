@@ -61,14 +61,13 @@ envy version 2>&1 | tee /tmp/envy-version.txt
 
 The third-party component list, covering libgit2, libcurl, mbedTLS, libarchive,
 Lua, zstd, aws-c-s3, and the rest, is what turns "download failed" into a
-diagnosable report. For example, envy 0.9.2 on macOS prints:
+diagnosable report. For example, envy 0.10.0 on macOS prints:
 
 ```text
-envy version 0.9.2 (/Users/you/Library/Caches/envy/envy/0.9.2/envy)
+envy version 0.10.0 (/Users/you/Library/Caches/envy/envy/0.10.0/envy)
 Third-party component versions:
   libgit2: 1.9.7
   libcurl: 8.7.1 (zlib)
-  libssh2: 1.11.1
   mbedTLS: Mbed TLS 3.6.8
   libarchive: libarchive 3.8.11 zlib/1.4 liblzma/5.8.4 bz2lib/1.0.8 libzstd/1.5.7 CommonCrypto/system libb2/bundled
   Lua: Lua 5.4.9

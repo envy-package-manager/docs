@@ -83,11 +83,9 @@ fetching, not to the spec whose file holds the closure:
 - `{{name}}`, `envy.product` and `envy.package` resolve against the entry's own
   `source.dependencies`, so a tool the entry declares is reachable and one the
   declaring spec declares is not.
-- Each option set gets its own spec cache entry. A closure has no fingerprint to
-  hash, so the options are what keep two variants apart.
-
-Before envy 0.3.1 the function ran in the declaring spec's context, which handed
-it the wrong options table and hid its own declared prerequisites.
+- Each option set gets its own spec cache entry. From envy 0.10.0, so does each
+  version of the function. Edit it, a local it uses, or its
+  `source.dependencies`, and envy fetches the spec again.
 
 ## The ordinary case, for comparison
 
@@ -142,7 +140,8 @@ mechanism changes. Two things about the fetch function do:
   Declare the dependency in the spec's `DEPENDENCIES` to couple it to a later
   phase instead. Since envy 0.3.1 the key is refused rather than ignored.
 - **Strong references only, through the whole closure.** Every
-  `source.dependencies` entry needs its own `spec` and `source`:
+  `source.dependencies` entry needs its own `spec` and `source`, and that
+  `source` is a path or a URL rather than another `fetch` table:
 
   ```text
   error: source.dependencies entry 'tools.jf@r1' in spec 'corp.sdk@r1' must be a

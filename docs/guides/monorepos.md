@@ -26,7 +26,7 @@ A shared subproject carries a real manifest, marked as not a root:
 
 ```lua title="libs/common/envy.lua"
 -- @envy schema "1"
--- @envy version "0.9.2"
+-- @envy version "0.10.0"
 -- @envy sha256sums "e4ae5d39...df50"
 -- @envy bin "bin"
 -- @envy platforms "all"
@@ -52,7 +52,7 @@ The root loads it as a subproject and adds what only the top level needs:
 
 ```lua title="envy.lua"
 -- @envy schema "1"
--- @envy version "0.9.2"
+-- @envy version "0.10.0"
 -- @envy sha256sums "e4ae5d39...df50"
 -- @envy bin "bin"
 -- @envy platforms "all"
@@ -210,8 +210,8 @@ different envy versions. Keep them equal in practice, and remember
 [`envy use`](../reference/cli/use.md) edits one manifest at a time:
 
 ```bash
-envy use 0.9.2
-cd libs/common && envy use 0.9.2 --subproject
+envy use 0.10.0
+cd libs/common && envy use 0.10.0 --subproject
 ```
 
 When the superproject loads the subproject, envy runs the version the root pins.

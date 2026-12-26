@@ -11,16 +11,15 @@ project's bin directory, so `./bin/cmake` runs the cmake the manifest pins. Each
 [project command](./commands.md) gets one too.
 
 On macOS and Linux a product script is a short bash script that hands the call
-to envy:
+to envy. Without its handling of symlinks, it comes down to this:
 
 ```bash title="bin/cmake"
 #!/usr/bin/env bash
-# envy-managed schema "9"
+# envy-managed schema "10"
 set -Eeuo pipefail
 ENVY_SCRIPT_DIR=.
 case "${BASH_SOURCE[0]}" in */*) ENVY_SCRIPT_DIR="${BASH_SOURCE[0]%/*}" ;; esac
-# The launcher runs in this bash and adds --project. `bin` runs the name's command, else
-# its product, installing what it needs and exec'ing in the project's activation.
+# ...
 . "$ENVY_SCRIPT_DIR/envy" bin "cmake" -- "$@"
 ```
 
@@ -59,6 +58,17 @@ on whichever project the caller happens to be standing in. See
 Nothing in a product script names the project's location. A moved or re-cloned
 tree keeps working, and a superproject can restamp a subproject's bin directory
 byte for byte.
+
+A symlink to a product script, such as `~/bin/cmake`, does not run, because the
+script finds its project from its own location. From envy 0.10.0 the error names
+the script to run instead:
+
+```text
+ERROR: /Users/you/bin/cmake is a link, which envy can't run: run /Users/you/work/app/bin/cmake, or activate its project
+```
+
+A link to the whole bin directory works, and so does a link inside it, such as
+`bin/cc` pointing at `bin/clang`.
 
 Two header directives control the bin directory:
 
@@ -213,6 +223,7 @@ the project serves. So a name with a product script:
 
 - Uses printable ASCII, with no whitespace, quotes, backticks, braces, or
   `$ % \ !`.
+- Does not start with `-`.
 - Has none of `/ : < > | ? *`.
 - Is not a Windows device name: `con`, `prn`, `aux`, `nul`, `com0` to `com9`, or
   `lpt0` to `lpt9`, with or without an extension.

@@ -7,7 +7,7 @@ title: envy vendor
 
 Restore the [vendored](/concepts/vendoring) copies in the project tree. A
 destination that is missing, edited, or left over from an older version of its
-package is wiped and copied again from the cache. Requires envy 0.4.0.
+package is replaced with a new copy from the cache. Requires envy 0.4.0.
 
 [`install`](./install.md) already does this as part of a normal run, so most
 days you never type this command. It exists for the three
@@ -57,6 +57,9 @@ vendor step as the point. So naming a package that is not in the cache yet
 fetches and installs it first. That is also true under `--dry-run`: the flag
 holds off the vendored directory, not the rest of the run.
 
+`vendor` waits while an `envy install` of the same manifest runs, and an install
+waits for it.
+
 Naming a package with no `vendor` field is an error that says so. `--all` simply
 skips those, since "every package that vendors" is what it means. A manifest that
 vendors nothing at all is an error whichever way you ask.
@@ -78,7 +81,7 @@ the report reads the same on every machine.
 | Line | Meaning |
 | --- | --- |
 | `vendored N files to <dir>` | The destination was missing, so it was created. |
-| `re-vendored N files to <dir>: contents were dirty` | It did not match the package, so it was wiped and copied again. |
+| `re-vendored N files to <dir>: contents were dirty` | It did not match the package, so a new copy replaced it. |
 | `up to date: <dir>` | It already matched. Nothing was touched. |
 | `kept <dir>: contents differ from the package` | It did not match, and `auto_sync = false` said leave it. |
 | `would vendor` / `would re-vendor` | `--dry-run`. The same decision, without the copy. |

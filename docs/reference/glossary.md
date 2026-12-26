@@ -10,7 +10,8 @@ title: Glossary
   hook or `envy activate`, undone by `envy deactivate`. Product scripts apply it
   to the tool they run.
 - **Bundle**: a versioned container distributing many specs behind one pin.
-- **Cache**: the per-user, content-addressed store shared by all projects.
+- **Cache**: the content-addressed store packages install into. One per user by
+  default, or a tree inside one project.
 - **Command**: an entry in the root manifest's `COMMANDS`. A name in the bin
   directory that runs a command line or a script, after installing what it
   needs.

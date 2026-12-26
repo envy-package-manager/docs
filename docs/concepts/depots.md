@@ -56,7 +56,8 @@ Two things on any file host:
 2. The `.tar.zst` archives those URLs point at.
 
 There is no depot server software, no API, and no registration. An S3 bucket, a
-static web server, or a directory on a file share all qualify.
+static web server, or a directory on a file share all qualify. A relative path,
+for the index or for an archive in it, starts at the project root.
 
 envy derives the lookup key from the archive filename, so the index needs no
 schema beyond that naming. The platform and architecture are part of that name,
@@ -69,7 +70,9 @@ than a failure.
 
 A hit requires the identity, the options, the platform, and every dependency's
 key to match exactly, because the key is the same content hash that names the
-cache entry. There is no "close enough" and no version negotiation.
+cache entry. For a package that can run scripts, it also requires the same
+[`DEFAULT_SHELL`](./shells.md#changing-it-rebuilds-packages). There is no "close
+enough" and no version negotiation.
 
 That cuts both ways. A depot can never hand you the wrong bits. And a depot miss
 is not a bug: bump one option and you have named a package nobody has published
@@ -134,7 +137,8 @@ PACKAGE_DEPOTS = {
 `DEPENDS` names manifest packages that are installed from source before the index
 is fetched. `FETCH(ctx)` receives `ctx.tmp_dir` and
 `ctx.deps[identity].pkg_path`, and returns the index text, a path to it, or a
-table of `{ url, sha256 }` entries. This is the depot-flavored sibling of
+table of `{ url, sha256 }` entries. Relative paths in what it returns start at
+`ctx.tmp_dir`. This is the depot-flavored sibling of
 [fetch dependencies](./dependencies/fetch-dependencies.md).
 
 Two rules follow from where that work sits. The `DEPENDS` closure never consults
@@ -149,8 +153,8 @@ subproject's depots unless the root assigns them. See
 
 ## Opting out
 
-`--ignore-depot` on any command, or `ENVY_IGNORE_DEPOT=1` in the environment,
-skips the layer entirely and builds from source. Use it in publish jobs, in the
+`envy install --ignore-depot`, or `ENVY_IGNORE_DEPOT=1` in the environment, skips
+the layer entirely and builds from source. Use it in publish jobs, in the
 nightly that proves your specs still build, and when you suspect a bad artifact.
 
 ## See also
